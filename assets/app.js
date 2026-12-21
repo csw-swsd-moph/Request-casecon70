@@ -87,12 +87,31 @@
         '<span class="m-name">ครั้งที่ ' + s.session + ' · ' + THAI_MONTHS[s.month - 1] + '</span>' +
         '<span class="m-date">' + esc(s.dateText) + '</span>' +
         (s.reservedFor ? '<span class="m-tag">สงวนไว้สำหรับเขตของท่าน</span>' : '') +
+        (s.orgDeadline ? (s.orgEditable
+          ? '<span class="m-dl">ส่ง/แก้ไขรายชื่อผู้จัดได้ถึง ' + esc(shortThai(s.orgDeadlineText)) + '</span>'
+          : '<span class="m-dl late">เลยกำหนดแก้ไขรายชื่อผู้จัด (' + (state.orgEditDays || 60) + ' วันก่อนจัด)</span>') : '') +
         '</label></div>';
     }).join('');
     // ถ้ามีเดือนที่สงวนให้เขตนี้ เลือกให้อัตโนมัติ
     const reserved = list.find(s => s.reservedFor === region);
     if (!$('input[name="session"]:checked') && reserved) $('#m' + reserved.session).checked = true;
-    $$('input[name="session"]', grid).forEach(r => r.addEventListener('change', () => { setErr('session', ''); updateSummary(); }));
+    $$('input[name="session"]', grid).forEach(r => r.addEventListener('change', () => { setErr('session', ''); updateSummary(); updateDeadlineNote(); }));
+    updateDeadlineNote();
+  }
+
+  function shortThai(t) { return String(t || '').replace(/^วัน\S*ที่\s*/, ''); }
+
+  function updateDeadlineNote() {
+    const box = $('#orgDeadlineNote');
+    const sess = $('input[name="session"]:checked');
+    const s = sess && state ? state.schedule.find(x => x.session === Number(sess.value)) : null;
+    if (!s || !s.orgDeadline) { box.hidden = true; return; }
+    const days = state.orgEditDays || 60;
+    box.className = 'notice deadline' + (s.orgEditable ? '' : ' late');
+    box.innerHTML = s.orgEditable
+      ? 'ครั้งที่ ' + s.session + ' แก้ไขรายชื่อผู้จัดผ่านเว็บได้ถึง <strong>' + esc(s.orgDeadlineText) + '</strong> (' + days + ' วันก่อนวันจัด)'
+      : 'ครั้งที่ ' + s.session + ' <strong>เลยกำหนดแก้ไขรายชื่อผู้จัดแล้ว</strong> (' + esc(s.orgDeadlineText) + ') กรุณากรอกรายชื่อผู้จัดให้ครบถ้วนในครั้งนี้ หลังส่งแล้วจะแก้ไขผ่านเว็บไม่ได้ หากจำเป็นต้องแก้ไขกรุณาติดต่อผู้ดูแลระบบ';
+    box.hidden = false;
   }
 
   function renderSchedule() {
@@ -362,6 +381,16 @@
         '<p>' + esc(d.presenterName) + ' (' + esc(d.affiliation) + ') — ' + esc(d.title) + '</p>';
       const list = $('#editOrgList'); list.innerHTML = '';
       (d.organizers.length ? d.organizers : [null]).forEach(o => addOrgRow(list, o));
+      editing.editable = d.editable !== false;
+      const dlBox = $('#editDeadline');
+      dlBox.className = 'notice deadline' + (editing.editable ? '' : ' late');
+      dlBox.innerHTML = d.deadlineText
+        ? (editing.editable
+          ? 'แก้ไขรายชื่อผู้จัดได้ถึง <strong>' + esc(d.deadlineText) + '</strong> (' + (d.editDays || 60) + ' วันก่อนวันจัด เพื่อขอรับรองหน่วยคะแนนจากสภาวิชาชีพฯ)'
+          : '<strong>เลยกำหนดแก้ไขรายชื่อผู้จัดแล้ว</strong> (สิ้นสุด' + esc(d.deadlineText) + ') ดูและบันทึกไฟล์ได้อย่างเดียว หากจำเป็นต้องแก้ไขกรุณาติดต่อผู้ดูแลระบบ')
+        : '';
+      dlBox.hidden = !d.deadlineText;
+      setEditLocked(!editing.editable);
       $('#editStatus').textContent = ''; $('#edit-err').textContent = '';
       $('#editForm').hidden = false;
       $('#editForm input').focus();
@@ -369,16 +398,23 @@
     finally { busy(false); }
   }
 
+  function setEditLocked(locked) {
+    $$('#editOrgList input').forEach(i => { i.readOnly = locked; });
+    $$('#editOrgList .remove').forEach(b => { b.hidden = locked; });
+    $('#editAddOrg').hidden = locked;
+    $('#saveEdit').hidden = locked;
+  }
+
   async function onSaveEdit(ev) {
     ev.preventDefault();
-    if (!editing) return;
+    if (!editing || editing.editable === false) return;
     const bad = validateOrgs($('#editOrgList'));
     if (bad) { $('#edit-err').textContent = 'กรอกชื่อ-นามสกุล ตำแหน่ง และสังกัดของผู้จัดให้ครบ'; bad.focus(); return; }
     $('#edit-err').textContent = '';
     busy(true, 'กำลังบันทึก…');
     try {
       const res = await apiPost('updateOrganizers', { ref: editing.ref, phone: editing.phone, organizers: collectOrgs($('#editOrgList')) });
-      if (!res.ok) { $('#edit-err').textContent = res.error; return; }
+      if (!res.ok) { $('#edit-err').textContent = res.error; if (res.code === 'DEADLINE') { editing.editable = false; setEditLocked(true); } return; }
       $('#editStatus').textContent = 'บันทึกแล้ว ' + res.data.count + ' คน เมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
     } catch (e) { $('#edit-err').textContent = 'เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง'; }
     finally { busy(false); }
@@ -500,10 +536,11 @@
     const days = [28, 25, 25, 22, 27, 24, 22, 26, 23, 28, 25, 23];
     window.__demo = {
       title: 'แจ้งความประสงค์นำเสนอ Case Study ประจำเดือน ปี 2570', open: true, oneRegionOnce: true,
-      maxOrganizers: 10, maxFiles: 3, takenRegions: [6],
+      maxOrganizers: 10, maxFiles: 3, orgEditDays: 60, takenRegions: [6],
       schedule: days.map((d, i) => ({
         session: i + 1, month: i + 1, iso: '', dateText: 'วันพฤหัสบดีที่ ' + d + ' ' + THAI_MONTHS[i] + ' 2570', time: '12.00 – 13.00 น.',
         reservedFor: i === 0 ? 4 : null,
+        orgDeadline: 'x', orgEditable: i !== 0, orgDeadlineText: i === 0 ? 'วันอาทิตย์ที่ 29 พฤศจิกายน 2569' : 'ตัวอย่าง 60 วันก่อนจัด',
         status: i === 2 ? 'จองแล้ว' : 'ว่าง', region: i === 2 ? 6 : null,
         presenterName: i === 2 ? 'นางสาวตัวอย่าง ทดสอบ' : '', affiliation: i === 2 ? 'โรงพยาบาลตัวอย่าง (ข้อมูลจำลอง)' : '', title: i === 2 ? 'ตัวอย่างชื่อเรื่อง' : '',
       })),
