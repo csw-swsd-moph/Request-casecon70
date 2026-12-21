@@ -188,3 +188,96 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
   .submit-bar p { font-size: 13px; }
   .header-inner img { width: 56px; height: 56px; }
 }
+
+/* Header info button */
+.header-btn { margin-left: auto; background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.55); min-height: 44px; padding: 8px 16px; flex: none; }
+.header-btn:hover { background: rgba(255,255,255,.22); }
+@media (max-width: 700px) { .header-inner { flex-wrap: wrap; } .header-btn { margin-left: 0; } }
+
+/* Info dialog */
+.info-dialog { border: 0; padding: 0; border-radius: 16px; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 24px 64px rgba(15,41,66,.35); color: var(--text); }
+.info-dialog::backdrop { background: rgba(15,41,66,.6); }
+.info-dialog[open] { animation: dlgIn .2s ease-out; }
+@keyframes dlgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.dlg { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
+.dlg-head { display: flex; gap: 14px; align-items: center; padding: 18px 20px; background: linear-gradient(135deg, #0F2942, #0F766E); color: #fff; }
+.dlg-head img { background: #fff; border-radius: 50%; padding: 2px; flex: none; }
+.dlg-head h2 { margin: 0; font-size: 20px; line-height: 1.35; }
+.eyebrow-dark { margin: 0; font-size: 13px; opacity: .85; }
+.dlg-head .close { margin-left: auto; background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
+.dlg-head .close:hover { background: rgba(255,255,255,.28); }
+.dlg-body { padding: 18px 20px; overflow-y: auto; }
+.dlg-body > p { margin-top: 0; }
+.dlg-body h3 { font-size: 17px; color: var(--navy); margin: 18px 0 6px; }
+.facts { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.facts div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.facts div:nth-child(odd) { background: #F7FBFA; }
+.facts div:last-child { border-bottom: 0; }
+.facts dt { font-weight: 600; color: var(--primary-hover); }
+.facts dd { margin: 0; }
+@media (max-width: 520px) { .facts div { grid-template-columns: 1fr; gap: 0; } }
+.prep, .steps { margin: 0; padding-left: 22px; }
+.prep li, .steps li { margin: 3px 0; }
+.dlg-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--border); background: #FAFCFC; }
+.check.small { margin: 0; font-size: 15px; align-items: center; }
+.check.small input { margin-top: 0; }
+
+/* Schedule table */
+.sched-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sched-actions, .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.print-head { display: none; }
+.table-wrap { overflow-x: auto; }
+.sched-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.sched-table th, .sched-table td { border: 1px solid var(--border); padding: 10px 12px; vertical-align: top; text-align: left; }
+.sched-table thead th { background: var(--primary-soft); color: var(--navy); font-weight: 700; text-align: center; vertical-align: middle; }
+.sched-table tbody tr:nth-child(even) { background: #FAFCFC; }
+.sched-table .c-no { width: 64px; text-align: center; font-weight: 700; color: var(--primary-hover); }
+.sched-table .c-date { width: 190px; text-align: center; }
+.sched-table .time { color: var(--muted); font-size: 14px; }
+.sched-table .who { display: block; font-weight: 600; color: var(--navy); }
+.sched-table .aff { display: block; }
+.sched-table .reg { display: inline-block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) {
+  .sched-table thead { display: none; }
+  .sched-table, .sched-table tbody, .sched-table tr, .sched-table td { display: block; width: 100%; }
+  .sched-table tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .sched-table td { border: 0; border-bottom: 1px solid #E5EEEC; padding: 8px 12px; text-align: left !important; }
+  .sched-table td:last-child { border-bottom: 0; }
+  .sched-table td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sched-table td:empty { display: none; }
+  .sched-table .c-no, .sched-table .c-date { width: 100%; }
+}
+
+/* Print: เฉพาะตารางกำหนดการ แบบเอกสารราชการ */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: #fff; font-family: "TH Sarabun New", "Sarabun", "Noto Sans Thai", sans-serif; font-size: 16pt; color: #000; }
+  .site-header, .tabs, .footer, .skip, .notice, .no-print, #panel-register, #panel-edit, .overlay, dialog { display: none !important; }
+  main, .wrap { max-width: none; padding: 0; margin: 0; }
+  #panel-schedule { display: block !important; }
+  .card { border: 0; box-shadow: none; padding: 0; margin: 0; }
+  .print-head { display: block; text-align: center; margin-bottom: 8pt; }
+  .print-head h2 { font-size: 18pt; margin: 0; }
+  .print-head p { margin: 0; font-size: 16pt; }
+  .table-wrap { overflow: visible; }
+  .sched-table { font-size: 15pt; }
+  .sched-table th, .sched-table td { border: 1px solid #000; padding: 4pt 6pt; color: #000; }
+  .sched-table thead th { background: #fff !important; }
+  .sched-table tbody tr:nth-child(even) { background: #fff; }
+  .sched-table tr { break-inside: avoid; }
+  .sched-table thead { display: table-header-group; }
+  .sched-table .c-no, .sched-table .who { color: #000; }
+  .sched-table .time, .sched-table .reg { color: #000; font-size: 14pt; }
+  .chip { background: none !important; color: #000 !important; padding: 0; font-weight: 400; }
+  .chip.free { display: none; }
+}
+@media print {
+  .sched-table { table-layout: fixed; font-size: 14pt; }
+  .sched-table .c-no { width: 16mm; }
+  .sched-table .c-date { width: 48mm; }
+  .sched-table th:nth-child(3) { width: 95mm; }
+  .sched-table .time { white-space: nowrap; font-size: 13pt; }
+  .sched-table td { padding: 3pt 6pt; line-height: 1.35; }
+  .chip { font-size: 14pt; }
+  .print-head p { font-size: 15pt; }
+}

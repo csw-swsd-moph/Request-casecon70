@@ -96,19 +96,29 @@
   }
 
   function renderSchedule() {
-    $('#scheduleList').innerHTML = state.schedule.map(s => {
-      let chip, detail = esc(s.time || '12.00 – 13.00 น.');
+    $('#scheduleBody').innerHTML = state.schedule.map(s => {
+      let who = '', title = '';
       if (s.status !== 'ว่าง') {
-        chip = '<span class="chip taken">เขตสุขภาพที่ ' + s.region + '</span>';
-        detail = esc(s.affiliation) + (s.title ? ' · ' + esc(s.title) : '');
+        who = '<span class="who">' + esc(s.presenterName || '') + '</span>' +
+          (s.affiliation ? '<span class="aff">' + esc(s.affiliation) + '</span>' : '') +
+          '<span class="reg">เขตสุขภาพที่ ' + s.region + '</span>';
+        title = esc(s.title);
       } else if (s.reservedFor) {
-        chip = '<span class="chip reserved">สงวนให้เขต ' + s.reservedFor + '</span>';
+        who = '<span class="chip reserved">สงวนให้เขตสุขภาพที่ ' + s.reservedFor + '</span>';
       } else {
-        chip = '<span class="chip free">ว่าง</span>';
+        who = '<span class="chip free">ว่าง</span>';
       }
-      return '<li><span class="sch-no">ครั้งที่<b>' + s.session + '</b></span>' +
-        '<div><div class="sch-date">' + esc(s.dateText) + '</div><div class="sch-detail">' + detail + '</div></div>' + chip + '</li>';
+      return '<tr><td class="c-no" data-label="ลำดับ">' + s.session + '</td>' +
+        '<td class="c-date" data-label="วันที่นำเสนอ">' + esc(dateShort(s)) + '<br><span class="time">เวลา ' + esc(s.time || '12.00 – 13.00 น.') + '</span></td>' +
+        '<td data-label="ผู้นำเสนอ /สังกัด">' + who + '</td>' +
+        '<td data-label="ชื่อเรื่อง Case Study">' + title + '</td></tr>';
     }).join('');
+    $('#printedAt').textContent = 'ข้อมูล ณ ' + new Date().toLocaleString('th-TH', { dateStyle: 'long', timeStyle: 'short' }) + ' น.';
+  }
+
+  function dateShort(s) {
+    // "วันพฤหัสบดีที่ 28 มกราคม 2570" -> "28 มกราคม 2570"
+    return String(s.dateText || '').replace(/^วัน\S*ที่\s*/, '');
   }
 
   // ==================== ไฟล์ภาพ ====================
@@ -375,6 +385,46 @@
   }
 
   // ==================== UI ทั่วไป ====================
+  async function onDownloadOrg() {
+    if (!editing) return;
+    $('#edit-err').textContent = '';
+    busy(true, 'กำลังสร้างไฟล์รายชื่อผู้จัด…');
+    try {
+      const res = await apiPost('organizerFile', { ref: editing.ref, phone: editing.phone });
+      if (!res.ok) { $('#edit-err').textContent = res.error; return; }
+      const bin = atob(res.data.data), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: res.data.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      const a = document.createElement('a'); a.href = url; a.download = res.data.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $('#editStatus').textContent = 'บันทึกไฟล์ ' + res.data.name + ' แล้ว';
+    } catch (e) { $('#edit-err').textContent = 'สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง'; }
+    finally { busy(false); }
+  }
+
+  // ==================== หน้าต่างข้อมูลโครงการ ====================
+  function setupInfoDialog() {
+    const dlg = $('#infoDialog');
+    let opener = null;
+    function open() {
+      opener = document.activeElement;
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+      $('#infoOk').focus();
+    }
+    dlg.addEventListener('close', () => {
+      try { localStorage.setItem('cs2570_hideInfo', $('#hideInfo').checked ? '1' : ''); } catch (e) { /* ignore */ }
+      if (opener && opener.focus) opener.focus();
+      if (dlg.returnValue === 'ok') { $('#tab-register').click(); setTimeout(() => $('#region').focus(), 50); }
+    });
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close('close'); }); // คลิกพื้นหลังเพื่อปิด
+    $('#openInfo').addEventListener('click', open);
+    let hide = false;
+    try { hide = localStorage.getItem('cs2570_hideInfo') === '1'; } catch (e) { /* ignore */ }
+    $('#hideInfo').checked = hide;
+    const onRegisterTab = !location.hash || location.hash === '#register';
+    if (!hide && onRegisterTab) open();
+  }
+
   function busy(on, text) {
     $('#overlay').hidden = !on;
     if (text) $('#overlayText').textContent = text;
@@ -417,6 +467,10 @@
   function init() {
     setupTabs();
     setupDropzone();
+    setupInfoDialog();
+    $('#printSchedule').addEventListener('click', () => window.print());
+    $('#reloadSchedule').addEventListener('click', load);
+    $('#downloadOrg').addEventListener('click', onDownloadOrg);
     addOrgRow($('#orgList'));
     $('#addOrg').addEventListener('click', () => { const r = addOrgRow($('#orgList')); r && $('input', r).focus(); });
     $('#editAddOrg').addEventListener('click', () => { const r = addOrgRow($('#editOrgList')); r && $('input', r).focus(); });
@@ -451,7 +505,7 @@
         session: i + 1, month: i + 1, iso: '', dateText: 'วันพฤหัสบดีที่ ' + d + ' ' + THAI_MONTHS[i] + ' 2570', time: '12.00 – 13.00 น.',
         reservedFor: i === 0 ? 4 : null,
         status: i === 2 ? 'จองแล้ว' : 'ว่าง', region: i === 2 ? 6 : null,
-        affiliation: i === 2 ? 'โรงพยาบาลตัวอย่าง (ข้อมูลจำลอง)' : '', title: i === 2 ? 'ตัวอย่างชื่อเรื่อง' : '',
+        presenterName: i === 2 ? 'นางสาวตัวอย่าง ทดสอบ' : '', affiliation: i === 2 ? 'โรงพยาบาลตัวอย่าง (ข้อมูลจำลอง)' : '', title: i === 2 ? 'ตัวอย่างชื่อเรื่อง' : '',
       })),
     };
     return demoState();
@@ -460,7 +514,7 @@
     return new Promise(ok => setTimeout(() => {
       if (action === 'register') {
         const s = window.__demo.schedule[data.session - 1];
-        s.status = 'จองแล้ว'; s.region = data.region; s.affiliation = data.affiliation; s.title = data.title;
+        s.status = 'จองแล้ว'; s.region = data.region; s.presenterName = data.presenterName; s.affiliation = data.affiliation; s.title = data.title;
         window.__demo.takenRegions.push(data.region);
         ok({ ok: true, data: { ref: 'CS70' + String(data.session).padStart(2, '0') + '-R' + String(data.region).padStart(2, '0') + '-DEMO', session: data.session, dateText: s.dateText, time: s.time, region: data.region } });
       } else ok({ ok: false, error: 'โหมดตัวอย่างไม่รองรับการค้นหา' });

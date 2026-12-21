@@ -22,6 +22,10 @@
       <h1 id="appTitle">แจ้งความประสงค์นำเสนอ Case Study ประจำเดือน ปี 2570</h1>
       <p class="sub">ทุกวันพฤหัสบดีที่ 4 ของเดือน เวลา 12.00 – 13.00 น. ผ่าน Zoom Meeting · เขตสุขภาพละ 1 เรื่อง</p>
     </div>
+    <button type="button" class="btn header-btn" id="openInfo" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      ข้อมูลโครงการ
+    </button>
   </div>
 </header>
 
@@ -151,10 +155,37 @@
 
   <!-- ============ กำหนดการ ============ -->
   <section id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" hidden>
-    <div class="card">
-      <h2 class="h2">กำหนดการประชุม Case Study ปี 2570</h2>
-      <p class="help">ทุกวันพฤหัสบดีที่ 4 ของเดือน เวลา 12.00 – 13.00 น.</p>
-      <ol id="scheduleList" class="schedule"></ol>
+    <div class="card print-area">
+      <div class="print-head">
+        <h2>กำหนดการการประชุม Case Study</h2>
+        <p><strong>ทุกวันพฤหัสบดีที่ 4 ของเดือน เวลา 12.00-13.00 น.</strong></p>
+        <p><strong>ตั้งแต่เดือน มกราคม - ธันวาคม 2570</strong></p>
+        <p>โดยคณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข และสมาคมนักสังคมสงเคราะห์ทางการแพทย์ไทย</p>
+      </div>
+      <div class="sched-top no-print">
+        <div>
+          <h2 class="h2">กำหนดการประชุม Case Study ปี 2570</h2>
+          <p class="help">ทุกวันพฤหัสบดีที่ 4 ของเดือน เวลา 12.00 – 13.00 น. · อัปเดตตามข้อมูลที่เขตสุขภาพบันทึก</p>
+        </div>
+        <div class="sched-actions">
+          <button type="button" class="btn ghost small" id="reloadSchedule">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            อัปเดต
+          </button>
+          <button type="button" class="btn primary small" id="printSchedule">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            สั่งพิมพ์
+          </button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="sched-table">
+          <caption class="sr-only">กำหนดการประชุม Case Study ปี 2570</caption>
+          <thead><tr><th scope="col" class="c-no">ลำดับ</th><th scope="col" class="c-date">วันที่นำเสนอ</th><th scope="col">ชื่อ-นามสกุล ผู้นำเสนอ /สังกัด</th><th scope="col">ชื่อเรื่อง Case Study</th></tr></thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+      <p class="help no-print" id="printedAt"></p>
     </div>
   </section>
 
@@ -186,8 +217,15 @@
       <p class="err" id="edit-err" role="alert"></p>
       <div class="submit-bar inline">
         <p class="muted" id="editStatus" aria-live="polite"></p>
-        <button type="submit" class="btn primary" id="saveEdit">บันทึกรายชื่อผู้จัด</button>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="downloadOrg">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            บันทึกไฟล์รายชื่อผู้จัด (Word)
+          </button>
+          <button type="submit" class="btn primary" id="saveEdit">บันทึกรายชื่อผู้จัด</button>
+        </div>
       </div>
+      <p class="help">ไฟล์ Word จะใช้รายชื่อที่บันทึกในระบบล่าสุด หากแก้ไขรายชื่อ กรุณากด "บันทึกรายชื่อผู้จัด" ก่อน</p>
     </form>
   </section>
 </main>
@@ -195,6 +233,50 @@
 <footer class="wrap footer">
   <p>คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข</p>
 </footer>
+
+<dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-head">
+      <img src="assets/logo.png" alt="" width="56" height="56">
+      <div>
+        <p class="eyebrow-dark">ข้อมูลโครงการเบื้องต้น</p>
+        <h2 id="infoTitle">กิจกรรม การประชุม Case Study ประจำเดือน ปี 2570</h2>
+      </div>
+      <button type="submit" class="icon-btn close" value="close" aria-label="ปิดหน้าต่าง">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="dlg-body">
+      <p>เวทีแลกเปลี่ยนเรียนรู้ผ่านการวิเคราะห์กรณีศึกษา (Case Study) ของนักสังคมสงเคราะห์ทางการแพทย์และสาธารณสุขทั่วประเทศ เพื่อพัฒนาทักษะการวิเคราะห์ การวางแผนช่วยเหลือ และเชื่อมโยงทรัพยากรระหว่างหน่วยงาน</p>
+      <dl class="facts">
+        <div><dt>ผู้รับผิดชอบ</dt><dd>คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข</dd></div>
+        <div><dt>ระยะเวลา</dt><dd>12 เดือน (มกราคม – ธันวาคม 2570) รวม 12 ครั้ง</dd></div>
+        <div><dt>วันและเวลา</dt><dd>ทุกวันพฤหัสบดีที่ 4 ของเดือน เวลา 12.00 – 13.00 น.</dd></div>
+        <div><dt>รูปแบบ</dt><dd>ประชุมออนไลน์ผ่าน Zoom Meeting ครั้งละ 1 ชั่วโมง</dd></div>
+        <div><dt>ผู้นำเสนอ</dt><dd>เขตสุขภาพที่ 1–12 ส่งตัวแทนนำเสนอเขตละ 1 เรื่อง (เดือนละ 1 เขต)</dd></div>
+        <div><dt>กลุ่มเป้าหมาย</dt><dd>นักสังคมสงเคราะห์จากหน่วยงานภาครัฐ ภาคเอกชน และเครือข่ายวิชาชีพที่เกี่ยวข้อง</dd></div>
+      </dl>
+      <h3>ข้อมูลที่ต้องเตรียมก่อนกรอก</h3>
+      <ul class="prep">
+        <li>เดือนที่ต้องการนำเสนอ (เลือกได้เฉพาะเดือนที่ยังว่าง)</li>
+        <li>ชื่อ-นามสกุล ผู้นำเสนอ สังกัด และชื่อเรื่อง Case Study</li>
+        <li>ภาพถ่ายผู้นำเสนอ / โลโก้หน่วยงาน / ภาพประกอบ 1–3 ไฟล์ สำหรับจัดทำสื่อประชาสัมพันธ์</li>
+        <li>รายชื่อผู้จัด: ชื่อ-นามสกุล ตำแหน่ง สังกัด และเลขที่ใบรับอนุญาต</li>
+        <li>เบอร์โทรศัพท์ติดต่อ (ใช้คู่กับรหัสอ้างอิงเมื่อแก้ไขรายชื่อผู้จัด)</li>
+      </ul>
+      <h3>ขั้นตอน</h3>
+      <ol class="steps">
+        <li><b>ลงทะเบียน</b> เลือกเขต เลือกเดือน กรอกข้อมูล แนบภาพ และรายชื่อผู้จัด</li>
+        <li><b>เก็บรหัสอ้างอิง</b> ที่ได้หลังส่งข้อมูล</li>
+        <li><b>แก้ไข/บันทึกไฟล์รายชื่อผู้จัด</b> ได้ภายหลังที่เมนู "แก้ไขรายชื่อผู้จัด"</li>
+      </ol>
+    </div>
+    <div class="dlg-foot">
+      <label class="check small"><input type="checkbox" id="hideInfo"><span>ไม่ต้องแสดงหน้าต่างนี้อีก</span></label>
+      <button type="submit" class="btn primary" value="ok" id="infoOk">รับทราบ เริ่มกรอกข้อมูล</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="overlay" class="overlay" hidden role="status" aria-live="assertive">
   <div class="spinner" aria-hidden="true"></div>
