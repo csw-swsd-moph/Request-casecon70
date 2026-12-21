@@ -1,0 +1,471 @@
+(function () {
+  'use strict';
+
+  const API_URL = ((window.APP_CONFIG && window.APP_CONFIG.API_URL) || '').trim();
+  const DEMO = !API_URL;
+  const MAX_SIDE = 1600;          // ย่อภาพด้านยาวสุดไม่เกินนี้ (px)
+  const MAX_UPLOAD = 8 * 1024 * 1024;
+  const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+
+  let state = null;           // ข้อมูลจาก server
+  let files = [];             // [{name, mimeType, data(base64), size, previewUrl}]
+  let editing = null;         // {ref, phone}
+
+  // ==================== API ====================
+  async function apiGet() {
+    if (DEMO) return demoState();
+    const res = await fetch(API_URL + '?action=state', { method: 'GET' });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'โหลดข้อมูลไม่สำเร็จ');
+    return json.data;
+  }
+
+  async function apiPost(action, data) {
+    if (DEMO) return demoPost(action, data);
+    // text/plain เพื่อไม่ให้เกิด CORS preflight กับ Apps Script
+    const res = await fetch(API_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: action, data: data }),
+    });
+    return res.json();
+  }
+
+  // ==================== โหลดข้อมูล ====================
+  async function load() {
+    $('#demoBanner').hidden = !DEMO;
+    try {
+      state = await apiGet();
+      $('#loadError').hidden = true;
+    } catch (e) {
+      $('#loadError').textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง (' + e.message + ')';
+      $('#loadError').hidden = false;
+      return;
+    }
+    if (state.title) $('#appTitle').textContent = state.title;
+    $('#closedNotice').hidden = state.open;
+    $('#regForm').hidden = !state.open || !$('#success').hidden;
+    renderRegions();
+    renderMonths();
+    renderSchedule();
+    updateAddButtons();
+  }
+
+  // ==================== เขต / เดือน ====================
+  function renderRegions() {
+    const sel = $('#region');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— เลือกเขตสุขภาพ —</option>';
+    for (let r = 1; r <= 12; r++) {
+      const taken = state.oneRegionOnce && state.takenRegions.indexOf(r) > -1;
+      const opt = new Option('เขตสุขภาพที่ ' + r + (taken ? ' (ลงทะเบียนแล้ว)' : ''), String(r));
+      opt.disabled = taken;
+      sel.add(opt);
+    }
+    if (current && !sel.querySelector('option[value="' + current + '"]').disabled) sel.value = current;
+  }
+
+  function availableMonths(region) {
+    return state.schedule.filter(s => s.status === 'ว่าง' && (!s.reservedFor || s.reservedFor === region));
+  }
+
+  function renderMonths() {
+    const grid = $('#monthGrid');
+    const region = Number($('#region').value);
+    const checked = $('input[name="session"]:checked');
+    const prev = checked ? Number(checked.value) : null;
+    if (!region) { grid.innerHTML = '<p class="muted">กรุณาเลือกเขตสุขภาพก่อน</p>'; return; }
+    const list = availableMonths(region);
+    if (!list.length) { grid.innerHTML = '<p class="muted">ไม่มีเดือนว่างสำหรับเขตนี้ กรุณาติดต่อผู้ดูแลระบบ</p>'; return; }
+    grid.innerHTML = list.map(s => {
+      const id = 'm' + s.session;
+      return '<div class="month-card"><input type="radio" name="session" id="' + id + '" value="' + s.session + '"' +
+        (prev === s.session ? ' checked' : '') + '><label for="' + id + '">' +
+        '<span class="m-name">ครั้งที่ ' + s.session + ' · ' + THAI_MONTHS[s.month - 1] + '</span>' +
+        '<span class="m-date">' + esc(s.dateText) + '</span>' +
+        (s.reservedFor ? '<span class="m-tag">สงวนไว้สำหรับเขตของท่าน</span>' : '') +
+        '</label></div>';
+    }).join('');
+    // ถ้ามีเดือนที่สงวนให้เขตนี้ เลือกให้อัตโนมัติ
+    const reserved = list.find(s => s.reservedFor === region);
+    if (!$('input[name="session"]:checked') && reserved) $('#m' + reserved.session).checked = true;
+    $$('input[name="session"]', grid).forEach(r => r.addEventListener('change', () => { setErr('session', ''); updateSummary(); }));
+  }
+
+  function renderSchedule() {
+    $('#scheduleList').innerHTML = state.schedule.map(s => {
+      let chip, detail = esc(s.time || '12.00 – 13.00 น.');
+      if (s.status !== 'ว่าง') {
+        chip = '<span class="chip taken">เขตสุขภาพที่ ' + s.region + '</span>';
+        detail = esc(s.affiliation) + (s.title ? ' · ' + esc(s.title) : '');
+      } else if (s.reservedFor) {
+        chip = '<span class="chip reserved">สงวนให้เขต ' + s.reservedFor + '</span>';
+      } else {
+        chip = '<span class="chip free">ว่าง</span>';
+      }
+      return '<li><span class="sch-no">ครั้งที่<b>' + s.session + '</b></span>' +
+        '<div><div class="sch-date">' + esc(s.dateText) + '</div><div class="sch-detail">' + detail + '</div></div>' + chip + '</li>';
+    }).join('');
+  }
+
+  // ==================== ไฟล์ภาพ ====================
+  function readAsDataURL(blob) {
+    return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
+  }
+  function loadImage(src) {
+    return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error('เปิดไฟล์ภาพไม่ได้')); i.src = src; });
+  }
+
+  async function processImage(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('"' + file.name + '" ไม่ใช่ไฟล์ JPG, PNG หรือ WEBP');
+    if (file.size > 25 * 1024 * 1024) throw new Error('"' + file.name + '" ใหญ่เกิน 25 MB');
+    const src = await readAsDataURL(file);
+    const img = await loadImage(src);
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const keepPng = file.type === 'image/png'; // โลโก้มักโปร่งใส
+    let outType = keepPng ? 'image/png' : 'image/jpeg';
+    let dataUrl;
+    if (scale === 1 && file.size <= 2 * 1024 * 1024 && file.type !== 'image/webp') {
+      dataUrl = src; outType = file.type;
+    } else {
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      const ctx = c.getContext('2d');
+      if (!keepPng) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      dataUrl = c.toDataURL(outType, 0.86);
+    }
+    const data = dataUrl.split(',')[1];
+    const size = Math.round(data.length * 0.75);
+    if (size > MAX_UPLOAD) throw new Error('"' + file.name + '" ยังใหญ่เกินไปหลังย่อขนาด');
+    const ext = outType === 'image/png' ? '.png' : '.jpg';
+    return { name: file.name.replace(/\.[^.]+$/, '') + ext, mimeType: outType, data: data, size: size, previewUrl: dataUrl };
+  }
+
+  async function addFiles(list) {
+    const max = (state && state.maxFiles) || 3;
+    const incoming = Array.from(list);
+    setErr('files', '');
+    if (files.length + incoming.length > max) {
+      setErr('files', 'แนบได้สูงสุด ' + max + ' ไฟล์');
+      incoming.length = Math.max(0, max - files.length);
+    }
+    for (const f of incoming) {
+      try { files.push(await processImage(f)); } catch (e) { setErr('files', e.message); }
+    }
+    renderPreviews();
+  }
+
+  function renderPreviews() {
+    const max = (state && state.maxFiles) || 3;
+    $('#previews').innerHTML = files.map((f, i) =>
+      '<li><img src="' + f.previewUrl + '" alt="ภาพที่ ' + (i + 1) + ': ' + esc(f.name) + '">' +
+      '<div class="meta">' + esc(f.name) + ' · ' + (f.size / 1024 / 1024).toFixed(2) + ' MB</div>' +
+      '<button type="button" class="icon-btn" data-i="' + i + '" aria-label="ลบไฟล์ ' + esc(f.name) + '">' +
+      '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></li>'
+    ).join('');
+    $('#fileCount').textContent = files.length ? 'เลือกแล้ว ' + files.length + '/' + max + ' ไฟล์' : 'ยังไม่ได้เลือกไฟล์ (0/' + max + ')';
+    $('#files').disabled = files.length >= max;
+    $$('#previews .icon-btn').forEach(b => b.addEventListener('click', () => { files.splice(Number(b.dataset.i), 1); renderPreviews(); updateSummary(); }));
+    updateSummary();
+  }
+
+  // ==================== ผู้จัด ====================
+  function addOrgRow(listEl, data) {
+    const max = (state && state.maxOrganizers) || 10;
+    if ($$('.org-row', listEl).length >= max) return;
+    const node = $('#orgTpl').content.firstElementChild.cloneNode(true);
+    const uid = Math.random().toString(36).slice(2, 8);
+    $$('input', node).forEach(inp => {
+      inp.id = 'o-' + inp.dataset.k + '-' + uid;
+      inp.previousElementSibling && (inp.previousElementSibling.htmlFor = inp.id);
+      if (data && data[inp.dataset.k] != null) inp.value = data[inp.dataset.k];
+      inp.addEventListener('blur', () => { if (inp.required) inp.setAttribute('aria-invalid', inp.value.trim() ? 'false' : 'true'); });
+      inp.addEventListener('input', () => { if (inp.value.trim()) inp.removeAttribute('aria-invalid'); });
+    });
+    $('.remove', node).addEventListener('click', () => { node.remove(); renumber(listEl); });
+    listEl.appendChild(node);
+    renumber(listEl);
+    return node;
+  }
+
+  function renumber(listEl) {
+    const rows = $$('.org-row', listEl);
+    rows.forEach((r, i) => {
+      $('.org-no b', r).textContent = i + 1;
+      $('.remove', r).disabled = rows.length === 1;
+      $('.remove', r).setAttribute('aria-label', 'ลบผู้จัดลำดับที่ ' + (i + 1));
+    });
+    updateAddButtons();
+    updateSummary();
+  }
+
+  function updateAddButtons() {
+    const max = (state && state.maxOrganizers) || 10;
+    $('#addOrg').disabled = $$('#orgList .org-row').length >= max;
+    $('#editAddOrg').disabled = $$('#editOrgList .org-row').length >= max;
+  }
+
+  function collectOrgs(listEl) {
+    return $$('.org-row', listEl).map(r => {
+      const o = {};
+      $$('input', r).forEach(i => { o[i.dataset.k] = i.value.trim(); });
+      return o;
+    });
+  }
+
+  function validateOrgs(listEl) {
+    let firstBad = null;
+    $$('.org-row', listEl).forEach(r => $$('input[required]', r).forEach(i => {
+      const bad = !i.value.trim();
+      i.setAttribute('aria-invalid', bad ? 'true' : 'false');
+      if (bad && !firstBad) firstBad = i;
+    }));
+    return firstBad;
+  }
+
+  // ==================== ตรวจสอบฟอร์ม ====================
+  function setErr(key, msg) {
+    const el = $('#' + key + '-err');
+    if (el) el.textContent = msg || '';
+    const input = $('#' + key);
+    if (input && input.tagName !== 'DIV') {
+      if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+      if (msg) input.setAttribute('aria-describedby', key + '-err');
+    }
+  }
+
+  const rules = {
+    region: v => v ? '' : 'กรุณาเลือกเขตสุขภาพ',
+    presenterName: v => v.trim() ? '' : 'กรุณากรอกชื่อ-นามสกุลผู้นำเสนอ',
+    affiliation: v => v.trim() ? '' : 'กรุณากรอกสังกัด',
+    title: v => v.trim() ? '' : 'กรุณากรอกชื่อเรื่อง',
+    phone: v => /^0\d{8,9}$/.test(v.replace(/\D/g, '')) ? '' : 'กรอกเบอร์โทรศัพท์ 9–10 หลัก เช่น 0812345678',
+    email: v => !v.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'รูปแบบอีเมลไม่ถูกต้อง',
+  };
+
+  function validateAll() {
+    const errors = [];
+    let focusEl = null;
+    Object.keys(rules).forEach(k => {
+      const msg = rules[k]($('#' + k).value);
+      setErr(k, msg);
+      if (msg) { errors.push(msg); focusEl = focusEl || $('#' + k); }
+    });
+    if (!$('input[name="session"]:checked')) {
+      const m = 'กรุณาเลือกวันที่ต้องการนำเสนอ';
+      setErr('session', m); errors.push(m);
+      focusEl = focusEl || $('input[name="session"]') || $('#region');
+    }
+    if (!files.length) { setErr('files', 'กรุณาแนบภาพอย่างน้อย 1 ไฟล์'); errors.push('กรุณาแนบภาพอย่างน้อย 1 ไฟล์'); focusEl = focusEl || $('#files'); }
+    if (!$('#consent').checked) { setErr('consent', 'กรุณายืนยันการยินยอม'); errors.push('กรุณายืนยันการยินยอมให้ใช้ภาพ'); focusEl = focusEl || $('#consent'); }
+    else setErr('consent', '');
+    const badOrg = validateOrgs($('#orgList'));
+    if (badOrg) { setErr('org', 'กรอกชื่อ-นามสกุล ตำแหน่ง และสังกัดของผู้จัดให้ครบ'); errors.push('กรอกข้อมูลผู้จัดให้ครบ'); focusEl = focusEl || badOrg; }
+    else setErr('org', '');
+    return { errors, focusEl };
+  }
+
+  function updateSummary() {
+    const sess = $('input[name="session"]:checked');
+    const s = sess && state ? state.schedule.find(x => x.session === Number(sess.value)) : null;
+    const orgs = $$('#orgList .org-row').length;
+    $('#summary').textContent = s
+      ? 'ครั้งที่ ' + s.session + ' · ' + s.dateText + ' · ภาพ ' + files.length + ' ไฟล์ · ผู้จัด ' + orgs + ' คน'
+      : 'กรอกข้อมูลให้ครบทั้ง 3 ส่วน';
+  }
+
+  // ==================== ส่งข้อมูล ====================
+  async function onSubmit(ev) {
+    ev.preventDefault();
+    const { errors, focusEl } = validateAll();
+    const box = $('#formErrors');
+    if (errors.length) {
+      box.innerHTML = '<strong>กรุณาตรวจสอบข้อมูล ' + errors.length + ' รายการ</strong><ul>' + errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul>';
+      box.hidden = false;
+      (focusEl || box).focus();
+      return;
+    }
+    box.hidden = true;
+    const payload = {
+      region: Number($('#region').value),
+      session: Number($('input[name="session"]:checked').value),
+      presenterName: $('#presenterName').value.trim(),
+      affiliation: $('#affiliation').value.trim(),
+      title: $('#title').value.trim(),
+      phone: $('#phone').value.replace(/\D/g, ''),
+      email: $('#email').value.trim(),
+      consent: $('#consent').checked,
+      files: files.map(f => ({ name: f.name, mimeType: f.mimeType, data: f.data })),
+      organizers: collectOrgs($('#orgList')),
+    };
+    busy(true, 'กำลังส่งข้อมูลและอัปโหลดภาพ… อาจใช้เวลาสักครู่');
+    try {
+      const res = await apiPost('register', payload);
+      if (!res.ok) {
+        box.innerHTML = '<strong>ส่งข้อมูลไม่สำเร็จ</strong><p style="margin:4px 0 0">' + esc(res.error) + '</p>';
+        box.hidden = false; box.focus();
+        if (res.code === 'TAKEN' || res.code === 'REGION_TAKEN') { state = await apiGet(); renderRegions(); renderMonths(); renderSchedule(); }
+        return;
+      }
+      showSuccess(res.data, payload);
+    } catch (e) {
+      box.innerHTML = '<strong>เชื่อมต่อระบบไม่สำเร็จ</strong><p style="margin:4px 0 0">กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง</p>';
+      box.hidden = false; box.focus();
+    } finally { busy(false); }
+  }
+
+  function showSuccess(d, payload) {
+    $('#regForm').hidden = true;
+    $('#successText').textContent = 'เขตสุขภาพที่ ' + d.region + ' นำเสนอครั้งที่ ' + d.session + ' ' + d.dateText + ' เวลา ' + (d.time || '12.00 – 13.00 น.');
+    $('#refCode').textContent = d.ref;
+    $('#successWarn').hidden = !d.warning; $('#successWarn').textContent = d.warning || '';
+    $('#success').hidden = false; $('#success').focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try { localStorage.setItem('cs2570_last', JSON.stringify({ ref: d.ref, phone: payload.phone })); } catch (e) { /* ignore */ }
+    apiGet().then(s => { state = s; renderRegions(); renderSchedule(); });
+  }
+
+  function resetForm() {
+    $('#regForm').reset(); files = []; renderPreviews();
+    $('#orgList').innerHTML = ''; addOrgRow($('#orgList'));
+    $('#formErrors').hidden = true; $('#success').hidden = true; $('#regForm').hidden = !state.open;
+    renderMonths(); updateSummary(); window.scrollTo({ top: 0 });
+  }
+
+  // ==================== แก้ไขผู้จัด ====================
+  async function onLookup(ev) {
+    ev.preventDefault();
+    const ref = $('#lkRef').value.trim().toUpperCase(), phone = $('#lkPhone').value.replace(/\D/g, '');
+    $('#lookup-err').textContent = '';
+    if (!ref || !phone) { $('#lookup-err').textContent = 'กรุณากรอกรหัสอ้างอิงและเบอร์โทรศัพท์'; return; }
+    busy(true, 'กำลังค้นหา…');
+    try {
+      const res = await apiPost('lookup', { ref, phone });
+      if (!res.ok) { $('#lookup-err').textContent = res.error; $('#editForm').hidden = true; return; }
+      const d = res.data; editing = { ref: d.ref, phone };
+      $('#editInfo').innerHTML = '<p><strong>' + esc(d.ref) + '</strong> · สถานะ: ' + esc(d.status) + '</p>' +
+        '<p>ครั้งที่ ' + d.session + ' · ' + esc(d.dateText) + ' · เขตสุขภาพที่ ' + d.region + '</p>' +
+        '<p>' + esc(d.presenterName) + ' (' + esc(d.affiliation) + ') — ' + esc(d.title) + '</p>';
+      const list = $('#editOrgList'); list.innerHTML = '';
+      (d.organizers.length ? d.organizers : [null]).forEach(o => addOrgRow(list, o));
+      $('#editStatus').textContent = ''; $('#edit-err').textContent = '';
+      $('#editForm').hidden = false;
+      $('#editForm input').focus();
+    } catch (e) { $('#lookup-err').textContent = 'เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง'; }
+    finally { busy(false); }
+  }
+
+  async function onSaveEdit(ev) {
+    ev.preventDefault();
+    if (!editing) return;
+    const bad = validateOrgs($('#editOrgList'));
+    if (bad) { $('#edit-err').textContent = 'กรอกชื่อ-นามสกุล ตำแหน่ง และสังกัดของผู้จัดให้ครบ'; bad.focus(); return; }
+    $('#edit-err').textContent = '';
+    busy(true, 'กำลังบันทึก…');
+    try {
+      const res = await apiPost('updateOrganizers', { ref: editing.ref, phone: editing.phone, organizers: collectOrgs($('#editOrgList')) });
+      if (!res.ok) { $('#edit-err').textContent = res.error; return; }
+      $('#editStatus').textContent = 'บันทึกแล้ว ' + res.data.count + ' คน เมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+    } catch (e) { $('#edit-err').textContent = 'เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง'; }
+    finally { busy(false); }
+  }
+
+  // ==================== UI ทั่วไป ====================
+  function busy(on, text) {
+    $('#overlay').hidden = !on;
+    if (text) $('#overlayText').textContent = text;
+    $$('button[type="submit"]').forEach(b => { b.disabled = on; });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function setupTabs() {
+    const tabs = $$('[role="tab"]');
+    function select(t) {
+      tabs.forEach(x => {
+        const on = x === t;
+        x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1;
+        $('#' + x.getAttribute('aria-controls')).hidden = !on;
+      });
+      history.replaceState(null, '', '#' + t.id.replace('tab-', ''));
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); select(n); }
+      });
+    });
+    const initial = $('#tab-' + location.hash.slice(1));
+    if (initial) select(initial);
+  }
+
+  function setupDropzone() {
+    const dz = $('#dropzone');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+    $('#files').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  }
+
+  function init() {
+    setupTabs();
+    setupDropzone();
+    addOrgRow($('#orgList'));
+    $('#addOrg').addEventListener('click', () => { const r = addOrgRow($('#orgList')); r && $('input', r).focus(); });
+    $('#editAddOrg').addEventListener('click', () => { const r = addOrgRow($('#editOrgList')); r && $('input', r).focus(); });
+    $('#region').addEventListener('change', () => { setErr('region', rules.region($('#region').value)); renderMonths(); updateSummary(); });
+    Object.keys(rules).filter(k => k !== 'region').forEach(k => {
+      $('#' + k).addEventListener('blur', () => setErr(k, rules[k]($('#' + k).value)));
+      $('#' + k).addEventListener('input', () => { if ($('#' + k).getAttribute('aria-invalid')) setErr(k, rules[k]($('#' + k).value)); });
+    });
+    $('#consent').addEventListener('change', () => setErr('consent', ''));
+    $('#regForm').addEventListener('submit', onSubmit);
+    $('#lookupForm').addEventListener('submit', onLookup);
+    $('#editForm').addEventListener('submit', onSaveEdit);
+    $('#newReg').addEventListener('click', resetForm);
+    $('#copyRef').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText($('#refCode').textContent); $('#copyRef').textContent = 'คัดลอกแล้ว'; } catch (e) { /* ignore */ }
+    });
+    try {
+      const last = JSON.parse(localStorage.getItem('cs2570_last') || 'null');
+      if (last) { $('#lkRef').value = last.ref; $('#lkPhone').value = last.phone; }
+    } catch (e) { /* ignore */ }
+    load();
+  }
+
+  // ==================== โหมดตัวอย่าง (ยังไม่ตั้งค่า API_URL) ====================
+  function demoState() {
+    if (window.__demo) return Promise.resolve(JSON.parse(JSON.stringify(window.__demo)));
+    const days = [28, 25, 25, 22, 27, 24, 22, 26, 23, 28, 25, 23];
+    window.__demo = {
+      title: 'แจ้งความประสงค์นำเสนอ Case Study ประจำเดือน ปี 2570', open: true, oneRegionOnce: true,
+      maxOrganizers: 10, maxFiles: 3, takenRegions: [6],
+      schedule: days.map((d, i) => ({
+        session: i + 1, month: i + 1, iso: '', dateText: 'วันพฤหัสบดีที่ ' + d + ' ' + THAI_MONTHS[i] + ' 2570', time: '12.00 – 13.00 น.',
+        reservedFor: i === 0 ? 4 : null,
+        status: i === 2 ? 'จองแล้ว' : 'ว่าง', region: i === 2 ? 6 : null,
+        affiliation: i === 2 ? 'โรงพยาบาลตัวอย่าง (ข้อมูลจำลอง)' : '', title: i === 2 ? 'ตัวอย่างชื่อเรื่อง' : '',
+      })),
+    };
+    return demoState();
+  }
+  function demoPost(action, data) {
+    return new Promise(ok => setTimeout(() => {
+      if (action === 'register') {
+        const s = window.__demo.schedule[data.session - 1];
+        s.status = 'จองแล้ว'; s.region = data.region; s.affiliation = data.affiliation; s.title = data.title;
+        window.__demo.takenRegions.push(data.region);
+        ok({ ok: true, data: { ref: 'CS70' + String(data.session).padStart(2, '0') + '-R' + String(data.region).padStart(2, '0') + '-DEMO', session: data.session, dateText: s.dateText, time: s.time, region: data.region } });
+      } else ok({ ok: false, error: 'โหมดตัวอย่างไม่รองรับการค้นหา' });
+    }, 700));
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
