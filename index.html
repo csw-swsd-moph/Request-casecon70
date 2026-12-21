@@ -123,7 +123,8 @@
 
       <fieldset class="card">
         <legend><span class="step">3</span>รายชื่อผู้จัด</legend>
-        <p class="help">ผู้จัดของเดือนที่เลือก ระบุ ชื่อ-นามสกุล ตำแหน่ง สังกัด และเลขที่ใบรับอนุญาต (ถ้ามี) · แก้ไขภายหลังได้ที่เมนู "แก้ไขรายชื่อผู้จัด"</p>
+        <p class="help">ผู้จัดของเดือนที่เลือก ระบุ ชื่อ-นามสกุล ตำแหน่ง สังกัด และเลขที่ใบรับอนุญาต (ถ้ามี) · แก้ไขภายหลังได้ที่เมนู "แก้ไขรายชื่อผู้จัด" <strong>ช้าสุด 60 วันก่อนวันจัด</strong> เพื่อขอรับรองหน่วยคะแนนจากสภาวิชาชีพฯ</p>
+        <div id="orgDeadlineNote" class="notice deadline" hidden></div>
         <div id="orgList" class="org-list"></div>
         <button type="button" class="btn ghost" id="addOrg">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -209,6 +210,7 @@
 
     <form id="editForm" class="card" hidden novalidate>
       <div id="editInfo" class="info-box"></div>
+      <div id="editDeadline" class="notice deadline" role="status"></div>
       <div id="editOrgList" class="org-list"></div>
       <button type="button" class="btn ghost" id="editAddOrg">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -261,14 +263,14 @@
         <li>เดือนที่ต้องการนำเสนอ (เลือกได้เฉพาะเดือนที่ยังว่าง)</li>
         <li>ชื่อ-นามสกุล ผู้นำเสนอ สังกัด และชื่อเรื่อง Case Study</li>
         <li>ภาพถ่ายผู้นำเสนอ / โลโก้หน่วยงาน / ภาพประกอบ 1–3 ไฟล์ สำหรับจัดทำสื่อประชาสัมพันธ์</li>
-        <li>รายชื่อผู้จัด: ชื่อ-นามสกุล ตำแหน่ง สังกัด และเลขที่ใบรับอนุญาต</li>
+        <li>รายชื่อผู้จัด: ชื่อ-นามสกุล ตำแหน่ง สังกัด และเลขที่ใบรับอนุญาต (ส่ง/แก้ไขได้ถึง 60 วันก่อนวันจัด)</li>
         <li>เบอร์โทรศัพท์ติดต่อ (ใช้คู่กับรหัสอ้างอิงเมื่อแก้ไขรายชื่อผู้จัด)</li>
       </ul>
       <h3>ขั้นตอน</h3>
       <ol class="steps">
         <li><b>ลงทะเบียน</b> เลือกเขต เลือกเดือน กรอกข้อมูล แนบภาพ และรายชื่อผู้จัด</li>
         <li><b>เก็บรหัสอ้างอิง</b> ที่ได้หลังส่งข้อมูล</li>
-        <li><b>แก้ไข/บันทึกไฟล์รายชื่อผู้จัด</b> ได้ภายหลังที่เมนู "แก้ไขรายชื่อผู้จัด"</li>
+        <li><b>แก้ไข/บันทึกไฟล์รายชื่อผู้จัด</b> ได้ภายหลังที่เมนู "แก้ไขรายชื่อผู้จัด" <strong>ช้าสุด 60 วันก่อนวันจัด</strong> (เพื่อขอรับรองหน่วยคะแนนจากสภาวิชาชีพฯ ได้ทัน)</li>
       </ol>
     </div>
     <div class="dlg-foot">
