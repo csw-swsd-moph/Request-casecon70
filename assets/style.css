@@ -303,3 +303,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .notice.deadline.late { background: var(--danger-soft); border-color: #F5B5B5; color: #7F1D1D; }
 .notice[hidden] { display: none; }
 input[readonly] { background: #F3F6F6; color: var(--muted); }
+
+/* แก้ไขภาพประกอบ */
+#imgList { margin-bottom: 4px; }
+#imgList li a { display: block; }
+#imgList .noimg { aspect-ratio: 4/3; display: grid; place-items: center; background: #F1F5F4; color: var(--muted); font-size: 13px; }
+#imgList li.removed img, #imgList li.removed .noimg { opacity: .35; filter: grayscale(1); }
+#imgList li.removed { border-style: dashed; }
+#imgList .icon-btn.undo { color: var(--primary); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #E5E7EB; color: #374151; margin-right: 2px; }
+.badge.new { background: #DCFCE7; color: #14532D; }
+.badge.del { background: #FEE2E2; color: #7F1D1D; }
+.dropzone[hidden] { display: none; }
