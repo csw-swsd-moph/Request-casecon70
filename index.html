@@ -32,7 +32,7 @@
 <nav class="wrap tabs" role="tablist" aria-label="เมนู">
   <button role="tab" id="tab-register" aria-controls="panel-register" aria-selected="true">ลงทะเบียนนำเสนอ</button>
   <button role="tab" id="tab-schedule" aria-controls="panel-schedule" aria-selected="false" tabindex="-1">กำหนดการ 12 เดือน</button>
-  <button role="tab" id="tab-edit" aria-controls="panel-edit" aria-selected="false" tabindex="-1">แก้ไขรายชื่อผู้จัด</button>
+  <button role="tab" id="tab-edit" aria-controls="panel-edit" aria-selected="false" tabindex="-1">แก้ไขผู้จัด/ภาพ</button>
 </nav>
 
 <main id="main" class="wrap">
@@ -193,7 +193,7 @@
   <!-- ============ แก้ไขผู้จัด ============ -->
   <section id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
     <form id="lookupForm" class="card" novalidate>
-      <h2 class="h2">แก้ไขรายชื่อผู้จัด</h2>
+      <h2 class="h2">แก้ไขรายชื่อผู้จัด และภาพประกอบ</h2>
       <div class="grid-2">
         <div class="field">
           <label for="lkRef">รหัสอ้างอิง</label>
@@ -229,6 +229,29 @@
       </div>
       <p class="help">ไฟล์ Word จะใช้รายชื่อที่บันทึกในระบบล่าสุด หากแก้ไขรายชื่อ กรุณากด "บันทึกรายชื่อผู้จัด" ก่อน</p>
     </form>
+
+    <div id="imgEdit" class="card" hidden>
+      <h2 class="h2">ภาพประกอบการประชาสัมพันธ์</h2>
+      <p class="help">ภาพถ่ายผู้นำเสนอ / โลโก้หน่วยงาน / ภาพประกอบ รวม 1–3 ไฟล์ · กดลบภาพเดิม หรือเพิ่มภาพใหม่ แล้วกด "บันทึกภาพ"</p>
+      <div id="imgDeadline" class="notice deadline" role="status" hidden></div>
+      <ul id="imgList" class="previews" aria-live="polite"></ul>
+      <div id="imgDrop" class="dropzone">
+        <input id="imgFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only">
+        <label for="imgFiles" class="drop-label">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span><strong>เพิ่มภาพใหม่</strong> หรือลากไฟล์มาวางที่นี่</span>
+          <span class="muted" id="imgCount"></span>
+        </label>
+      </div>
+      <p class="err" id="img-err" role="alert"></p>
+      <div class="submit-bar inline">
+        <p class="muted" id="imgStatus" aria-live="polite"></p>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="imgReset">ยกเลิกการเปลี่ยนแปลง</button>
+          <button type="button" class="btn primary" id="imgSave">บันทึกภาพ</button>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -270,7 +293,8 @@
       <ol class="steps">
         <li><b>ลงทะเบียน</b> เลือกเขต เลือกเดือน กรอกข้อมูล แนบภาพ และรายชื่อผู้จัด</li>
         <li><b>เก็บรหัสอ้างอิง</b> ที่ได้หลังส่งข้อมูล</li>
-        <li><b>แก้ไข/บันทึกไฟล์รายชื่อผู้จัด</b> ได้ภายหลังที่เมนู "แก้ไขรายชื่อผู้จัด" <strong>ช้าสุด 60 วันก่อนวันจัด</strong> (เพื่อขอรับรองหน่วยคะแนนจากสภาวิชาชีพฯ ได้ทัน)</li>
+        <li><b>เปลี่ยนภาพประกอบ</b> ได้ที่เมนู "แก้ไขผู้จัด/ภาพ" ช้าสุด 7 วันก่อนวันจัด</li>
+        <li><b>แก้ไข/บันทึกไฟล์รายชื่อผู้จัด</b> ได้ภายหลังที่เมนู "แก้ไขผู้จัด/ภาพ" <strong>ช้าสุด 60 วันก่อนวันจัด</strong> (เพื่อขอรับรองหน่วยคะแนนจากสภาวิชาชีพฯ ได้ทัน)</li>
       </ol>
     </div>
     <div class="dlg-foot">
