@@ -14,6 +14,7 @@
   let state = null;           // ข้อมูลจาก server
   let files = [];             // [{name, mimeType, data(base64), size, previewUrl}]
   let editing = null;         // {ref, phone}
+  let imgState = { original: [], kept: [], added: [], editable: true, max: 3 };
 
   // ==================== API ====================
   async function apiGet() {
@@ -374,7 +375,7 @@
     busy(true, 'กำลังค้นหา…');
     try {
       const res = await apiPost('lookup', { ref, phone });
-      if (!res.ok) { $('#lookup-err').textContent = res.error; $('#editForm').hidden = true; return; }
+      if (!res.ok) { $('#lookup-err').textContent = res.error; $('#editForm').hidden = true; $('#imgEdit').hidden = true; return; }
       const d = res.data; editing = { ref: d.ref, phone };
       $('#editInfo').innerHTML = '<p><strong>' + esc(d.ref) + '</strong> · สถานะ: ' + esc(d.status) + '</p>' +
         '<p>ครั้งที่ ' + d.session + ' · ' + esc(d.dateText) + ' · เขตสุขภาพที่ ' + d.region + '</p>' +
@@ -391,6 +392,7 @@
         : '';
       dlBox.hidden = !d.deadlineText;
       setEditLocked(!editing.editable);
+      setupImageEditor(d);
       $('#editStatus').textContent = ''; $('#edit-err').textContent = '';
       $('#editForm').hidden = false;
       $('#editForm input').focus();
@@ -435,6 +437,88 @@
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       $('#editStatus').textContent = 'บันทึกไฟล์ ' + res.data.name + ' แล้ว';
     } catch (e) { $('#edit-err').textContent = 'สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง'; }
+    finally { busy(false); }
+  }
+
+  // ==================== แก้ไขภาพประกอบ ====================
+  function setupImageEditor(d) {
+    imgState = { original: d.images || [], kept: (d.images || []).map(i => i.id), added: [], editable: d.imageEditable !== false, max: d.maxFiles || 3 };
+    const box = $('#imgDeadline');
+    if (d.imageDeadlineText) {
+      box.className = 'notice deadline' + (imgState.editable ? '' : ' late');
+      box.innerHTML = imgState.editable
+        ? 'เปลี่ยนภาพประกอบได้ถึง <strong>' + esc(d.imageDeadlineText) + '</strong>'
+        : '<strong>เลยกำหนดเปลี่ยนภาพประกอบแล้ว</strong> (สิ้นสุด' + esc(d.imageDeadlineText) + ') หากจำเป็นต้องเปลี่ยนภาพ กรุณาติดต่อผู้ดูแลระบบ';
+      box.hidden = false;
+    } else box.hidden = true;
+    $('#imgStatus').textContent = ''; $('#img-err').textContent = '';
+    $('#imgEdit').hidden = false;
+    renderImgEditor();
+  }
+
+  function renderImgEditor() {
+    const ed = imgState.editable;
+    const kept = imgState.original.filter(i => imgState.kept.indexOf(i.id) > -1);
+    const removed = imgState.original.filter(i => imgState.kept.indexOf(i.id) < 0);
+    const total = kept.length + imgState.added.length;
+    const xIcon = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const undoIcon = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+    const thumb = (src, alt) => src ? '<img src="' + src + '" alt="' + esc(alt) + '">' : '<div class="noimg">ไม่มีภาพย่อ</div>';
+    $('#imgList').innerHTML =
+      kept.map(i => '<li><a href="' + esc(i.url) + '" target="_blank" rel="noopener">' + thumb(i.thumb, i.name) + '</a>' +
+        '<div class="meta"><span class="badge">ภาพเดิม</span> ' + esc(i.name) + '</div>' +
+        (ed ? '<button type="button" class="icon-btn" data-act="remove" data-id="' + esc(i.id) + '" aria-label="ลบภาพ ' + esc(i.name) + '">' + xIcon + '</button>' : '') + '</li>').join('') +
+      imgState.added.map((f, n) => '<li>' + thumb(f.previewUrl, f.name) +
+        '<div class="meta"><span class="badge new">ภาพใหม่</span> ' + esc(f.name) + '</div>' +
+        '<button type="button" class="icon-btn" data-act="drop" data-n="' + n + '" aria-label="ไม่ใช้ภาพใหม่ ' + esc(f.name) + '">' + xIcon + '</button></li>').join('') +
+      removed.map(i => '<li class="removed">' + thumb(i.thumb, i.name) +
+        '<div class="meta"><span class="badge del">จะถูกลบ</span> ' + esc(i.name) + '</div>' +
+        '<button type="button" class="icon-btn undo" data-act="undo" data-id="' + esc(i.id) + '" aria-label="เก็บภาพ ' + esc(i.name) + ' ไว้">' + undoIcon + '</button></li>').join('');
+    $$('#imgList [data-act]').forEach(b => b.addEventListener('click', () => {
+      const act = b.dataset.act;
+      if (act === 'remove') imgState.kept = imgState.kept.filter(id => id !== b.dataset.id);
+      if (act === 'undo') {
+        if (imgState.kept.length + imgState.added.length >= imgState.max) { $('#img-err').textContent = 'มีภาพครบ ' + imgState.max + ' ไฟล์แล้ว ลบภาพอื่นก่อน'; return; }
+        imgState.kept.push(b.dataset.id);
+      }
+      if (act === 'drop') imgState.added.splice(Number(b.dataset.n), 1);
+      $('#img-err').textContent = '';
+      renderImgEditor();
+    }));
+    $('#imgCount').textContent = 'ภาพทั้งหมด ' + total + '/' + imgState.max + ' ไฟล์';
+    $('#imgDrop').hidden = !ed;
+    $('#imgFiles').disabled = !ed || total >= imgState.max;
+    const changed = removed.length > 0 || imgState.added.length > 0;
+    $('#imgSave').hidden = !ed; $('#imgReset').hidden = !ed;
+    $('#imgSave').disabled = !changed; $('#imgReset').disabled = !changed;
+  }
+
+  async function addImgFiles(list) {
+    if (!imgState.editable) return;
+    $('#img-err').textContent = '';
+    for (const f of Array.from(list)) {
+      if (imgState.kept.length + imgState.added.length >= imgState.max) { $('#img-err').textContent = 'มีภาพได้สูงสุด ' + imgState.max + ' ไฟล์ ลบภาพเดิมก่อนเพิ่มภาพใหม่'; break; }
+      try { imgState.added.push(await processImage(f)); } catch (e) { $('#img-err').textContent = e.message; }
+    }
+    renderImgEditor();
+  }
+
+  async function onSaveImages() {
+    if (!editing || !imgState.editable) return;
+    if (imgState.kept.length + imgState.added.length < 1) { $('#img-err').textContent = 'ต้องมีภาพอย่างน้อย 1 ไฟล์'; return; }
+    busy(true, 'กำลังบันทึกภาพ…');
+    try {
+      const res = await apiPost('updateFiles', { ref: editing.ref, phone: editing.phone, keepIds: imgState.kept,
+        files: imgState.added.map(f => ({ name: f.name, mimeType: f.mimeType, data: f.data })) });
+      if (!res.ok) {
+        $('#img-err').textContent = res.error;
+        if (res.code === 'DEADLINE') { imgState.editable = false; renderImgEditor(); }
+        return;
+      }
+      imgState.original = res.data.images; imgState.kept = res.data.images.map(i => i.id); imgState.added = [];
+      renderImgEditor();
+      $('#imgStatus').textContent = 'บันทึกภาพแล้ว ' + res.data.images.length + ' ไฟล์ เมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+    } catch (e) { $('#img-err').textContent = 'เชื่อมต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง'; }
     finally { busy(false); }
   }
 
@@ -507,6 +591,13 @@
     $('#printSchedule').addEventListener('click', () => window.print());
     $('#reloadSchedule').addEventListener('click', load);
     $('#downloadOrg').addEventListener('click', onDownloadOrg);
+    $('#imgSave').addEventListener('click', onSaveImages);
+    $('#imgReset').addEventListener('click', () => { imgState.kept = imgState.original.map(i => i.id); imgState.added = []; $('#img-err').textContent = ''; renderImgEditor(); });
+    $('#imgFiles').addEventListener('change', e => { addImgFiles(e.target.files); e.target.value = ''; });
+    const idz = $('#imgDrop');
+    ['dragenter', 'dragover'].forEach(ev => idz.addEventListener(ev, e => { e.preventDefault(); idz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => idz.addEventListener(ev, e => { e.preventDefault(); idz.classList.remove('drag'); }));
+    idz.addEventListener('drop', e => addImgFiles(e.dataTransfer.files));
     addOrgRow($('#orgList'));
     $('#addOrg').addEventListener('click', () => { const r = addOrgRow($('#orgList')); r && $('input', r).focus(); });
     $('#editAddOrg').addEventListener('click', () => { const r = addOrgRow($('#editOrgList')); r && $('input', r).focus(); });
@@ -554,7 +645,16 @@
         s.status = 'จองแล้ว'; s.region = data.region; s.presenterName = data.presenterName; s.affiliation = data.affiliation; s.title = data.title;
         window.__demo.takenRegions.push(data.region);
         ok({ ok: true, data: { ref: 'CS70' + String(data.session).padStart(2, '0') + '-R' + String(data.region).padStart(2, '0') + '-DEMO', session: data.session, dateText: s.dateText, time: s.time, region: data.region } });
-      } else ok({ ok: false, error: 'โหมดตัวอย่างไม่รองรับการค้นหา' });
+      } else if (action === 'lookup') {
+        const px = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="100%" height="100%" fill="#CDE9E4"/><text x="50%" y="52%" font-size="22" text-anchor="middle" fill="#0F766E">ภาพตัวอย่าง</text></svg>');
+        ok({ ok: true, data: { ref: data.ref, session: 2, dateText: 'วันพฤหัสบดีที่ 25 กุมภาพันธ์ 2570', region: 5, editable: true, deadlineText: 'วันอาทิตย์ที่ 27 ธันวาคม 2569', editDays: 60,
+          presenterName: 'ผู้นำเสนอตัวอย่าง', affiliation: 'โรงพยาบาลตัวอย่าง', title: 'เรื่องตัวอย่าง', status: 'รอตรวจสอบ',
+          organizers: [{ name: 'ผู้จัด ตัวอย่าง', position: 'นักสังคมสงเคราะห์', affiliation: 'รพ.ตัวอย่าง', license: '12345' }],
+          images: [{ id: 'a', name: '1_ภาพผู้นำเสนอ.jpg', url: '#', thumb: px }, { id: 'b', name: '2_โลโก้.png', url: '#', thumb: px }],
+          maxFiles: 3, imageEditable: true, imageDeadlineText: 'วันพฤหัสบดีที่ 18 กุมภาพันธ์ 2570' } });
+      } else if (action === 'updateFiles') {
+        ok({ ok: true, data: { images: data.keepIds.map(id => ({ id, name: 'ภาพเดิม ' + id, url: '#', thumb: '' })).concat(data.files.map((f, i) => ({ id: 'n' + i, name: f.name, url: '#', thumb: '' }))) } });
+      } else ok({ ok: false, error: 'โหมดตัวอย่างไม่รองรับคำสั่งนี้' });
     }, 700));
   }
 
