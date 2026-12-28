@@ -315,3 +315,9 @@ input[readonly] { background: #F3F6F6; color: var(--muted); }
 .badge.new { background: #DCFCE7; color: #14532D; }
 .badge.del { background: #FEE2E2; color: #7F1D1D; }
 .dropzone[hidden] { display: none; }
+
+/* ปุ่มดาวน์โหลดรายชื่อผู้จัดในตารางกำหนดการ */
+.sched-table .c-dl { width: 110px; text-align: center; vertical-align: middle; }
+.sched-table .dl-btn { min-height: 40px; padding: 6px 12px; gap: 4px; }
+@media (max-width: 640px) { .sched-table .c-dl { width: 100%; } }
+@media print { .sched-table .c-dl { display: none !important; } }
