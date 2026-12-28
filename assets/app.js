@@ -131,8 +131,15 @@
       return '<tr><td class="c-no" data-label="ลำดับ">' + s.session + '</td>' +
         '<td class="c-date" data-label="วันที่นำเสนอ">' + esc(dateShort(s)) + '<br><span class="time">เวลา ' + esc(s.time || '12.00 – 13.00 น.') + '</span></td>' +
         '<td data-label="ผู้นำเสนอ /สังกัด">' + who + '</td>' +
-        '<td data-label="ชื่อเรื่อง Case Study">' + title + '</td></tr>';
+        '<td data-label="ชื่อเรื่อง Case Study">' + title + '</td>' +
+        '<td class="c-dl no-print" data-label="รายชื่อผู้จัด">' + (s.status !== 'ว่าง'
+          ? '<button type="button" class="btn ghost small dl-btn" data-session="' + s.session + '" aria-label="บันทึกไฟล์รายชื่อผู้จัด ครั้งที่ ' + s.session + '">' +
+            '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
+            (state.orgDownloadNeedsKey ? '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' : '') +
+            'Word</button>'
+          : '<span class="muted">—</span>') + '</td></tr>';
     }).join('');
+    $$('#scheduleBody .dl-btn').forEach(b => b.addEventListener('click', () => onDownloadSession(Number(b.dataset.session), b)));
     $('#printedAt').textContent = 'ข้อมูล ณ ' + new Date().toLocaleString('th-TH', { dateStyle: 'long', timeStyle: 'short' }) + ' น.';
   }
 
@@ -423,6 +430,46 @@
   }
 
   // ==================== UI ทั่วไป ====================
+  function saveBase64File(file) {
+    const bin = atob(file.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function onDownloadSession(session, btn) {
+    let key = '';
+    try { key = sessionStorage.getItem('cs2570_dlkey') || ''; } catch (e) { /* ignore */ }
+    if (state.orgDownloadNeedsKey && !key) {
+      key = window.prompt('กรอกรหัสดาวน์โหลดรายชื่อผู้จัด') || '';
+      if (!key) return;
+    }
+    busy(true, 'กำลังสร้างไฟล์รายชื่อผู้จัด ครั้งที่ ' + session + '…');
+    try {
+      let res = await apiPost('sessionOrganizerFile', { session, key });
+      if (!res.ok && res.code === 'KEY_REQUIRED') {
+        try { sessionStorage.removeItem('cs2570_dlkey'); } catch (e) { /* ignore */ }
+        busy(false);
+        key = window.prompt(res.error + ' — กรอกรหัสดาวน์โหลดอีกครั้ง') || '';
+        if (!key) return;
+        busy(true, 'กำลังสร้างไฟล์รายชื่อผู้จัด ครั้งที่ ' + session + '…');
+        res = await apiPost('sessionOrganizerFile', { session, key });
+      }
+      if (!res.ok) { alertSchedule(res.error); return; }
+      try { if (key) sessionStorage.setItem('cs2570_dlkey', key); } catch (e) { /* ignore */ }
+      saveBase64File(res.data);
+      alertSchedule('บันทึกไฟล์ ' + res.data.name + ' แล้ว', true);
+    } catch (e) { alertSchedule('สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง'); }
+    finally { busy(false); if (btn) btn.focus(); }
+  }
+
+  function alertSchedule(msg, ok) {
+    const el = $('#schedMsg');
+    el.className = 'notice ' + (ok ? 'deadline' : 'error') + ' no-print';
+    el.textContent = msg; el.hidden = false;
+  }
+
   async function onDownloadOrg() {
     if (!editing) return;
     $('#edit-err').textContent = '';
@@ -430,11 +477,7 @@
     try {
       const res = await apiPost('organizerFile', { ref: editing.ref, phone: editing.phone });
       if (!res.ok) { $('#edit-err').textContent = res.error; return; }
-      const bin = atob(res.data.data), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: res.data.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-      const a = document.createElement('a'); a.href = url; a.download = res.data.name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      saveBase64File(res.data);
       $('#editStatus').textContent = 'บันทึกไฟล์ ' + res.data.name + ' แล้ว';
     } catch (e) { $('#edit-err').textContent = 'สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง'; }
     finally { busy(false); }
@@ -652,6 +695,8 @@
           organizers: [{ name: 'ผู้จัด ตัวอย่าง', position: 'นักสังคมสงเคราะห์', affiliation: 'รพ.ตัวอย่าง', license: '12345' }],
           images: [{ id: 'a', name: '1_ภาพผู้นำเสนอ.jpg', url: '#', thumb: px }, { id: 'b', name: '2_โลโก้.png', url: '#', thumb: px }],
           maxFiles: 3, imageEditable: true, imageDeadlineText: 'วันพฤหัสบดีที่ 18 กุมภาพันธ์ 2570' } });
+      } else if (action === 'sessionOrganizerFile') {
+        ok({ ok: false, error: 'โหมดตัวอย่าง: ดาวน์โหลดไฟล์ได้เมื่อเชื่อมต่อระบบจริงแล้ว' });
       } else if (action === 'updateFiles') {
         ok({ ok: true, data: { images: data.keepIds.map(id => ({ id, name: 'ภาพเดิม ' + id, url: '#', thumb: '' })).concat(data.files.map((f, i) => ({ id: 'n' + i, name: f.name, url: '#', thumb: '' }))) } });
       } else ok({ ok: false, error: 'โหมดตัวอย่างไม่รองรับคำสั่งนี้' });
