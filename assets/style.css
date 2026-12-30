@@ -430,3 +430,6 @@ main.wrap { padding-top: 24px; padding-bottom: 32px; }
 .zqr-act { display: grid; gap: 8px; }
 
 .notice.phase { margin: 0 0 16px; }
+
+/* ข้อความแจ้งผลเหนือตาราง ไม่ให้ชิดหัวตาราง */
+#ovMsg, #schedMsg { margin: 0 0 14px; }
