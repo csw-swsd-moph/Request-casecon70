@@ -20,7 +20,12 @@
     return r.json();
   }
   function busy(on, t) { $('#overlay').hidden = !on; if (t) $('#overlayText').textContent = t; }
-  function msg(text, ok) { const m = $('#ovMsg'); m.className = 'notice ' + (ok ? 'deadline' : 'error'); m.textContent = text; m.hidden = false; }
+  let msgTimer = null;
+  function msg(text, ok) {
+    const m = $('#ovMsg'); m.className = 'notice ' + (ok ? 'deadline' : 'error'); m.textContent = text; m.hidden = false;
+    clearTimeout(msgTimer);
+    if (ok) msgTimer = setTimeout(() => { m.hidden = true; }, 5000); // ข้อความสำเร็จหายเองใน 5 วินาที
+  }
   const linkOf = s => BASE + 'attend.html?s=' + s;
   const maskNid = n => n === '-' ? '-' : (n.length === 13 ? 'x-xxxx-xxxxx-' + n.slice(10, 12) + '-' + n.slice(12) : n);
   const fmtNid = n => n === '-' ? '-' : (n.length === 13 ? [n[0], n.slice(1, 5), n.slice(5, 10), n.slice(10, 12), n[12]].join('-') : n);
