@@ -122,7 +122,7 @@
         who = '<span class="who">' + esc(s.presenterName || '') + '</span>' +
           (s.affiliation ? '<span class="aff">' + esc(s.affiliation) + '</span>' : '') +
           '<span class="reg">เขตสุขภาพที่ ' + s.region + '</span>';
-        title = esc(s.title) + (s.attendOpen ? '<div class="attend-link no-print"><a class="btn primary small" href="attend.html?s=' + s.session + '">ลงทะเบียนเข้าร่วม</a></div>' : '');
+        title = esc(s.title) + (s.attendFlag || s.attendOpen ? '<div class="attend-link no-print"><a class="btn primary small" href="attend.html?s=' + s.session + '">' + (s.attendOpen ? 'ลงทะเบียนเข้าร่วม (เปิดรับอยู่)' : 'ลิงก์เข้าร่วม Zoom / ลงทะเบียน') + '</a></div>' : '');
       } else if (s.reservedFor) {
         who = '<span class="chip reserved">สงวนให้เขตสุขภาพที่ ' + s.reservedFor + '</span>';
       } else {

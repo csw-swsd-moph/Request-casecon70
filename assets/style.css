@@ -404,3 +404,29 @@ input[readonly] { background: #F3F6F6; color: var(--muted); }
 .zoom-link { font-size: 13px; word-break: break-all; margin: 6px 0; }
 .has-zoom { border-color: var(--success); color: var(--success); }
 .admin-table .c-act { width: 360px; }
+
+/* ลงทะเบียนระหว่างกิจกรรม + เกียรติบัตร */
+.notice.phase { font-size: 15.5px; }
+.zoom-box.card { margin: 0 0 16px; max-width: none; }
+.form-h { margin-bottom: 14px; }
+.form-h .muted { font-size: 15px; font-weight: 500; }
+.cert-panel:empty { display: none; }
+.cert-panel { margin: 16px 0 8px; text-align: center; }
+.cert-preview { margin: 0 auto 12px; max-width: 560px; }
+.cert-preview img { width: 100%; border-radius: 6px; box-shadow: 0 4px 18px rgba(15,41,66,.18); border: 1px solid var(--border); display: block; }
+.cert-preview figcaption { font-size: 13px; margin-top: 6px; }
+.cert-actions { display: grid; gap: 10px; max-width: 560px; margin: 0 auto; }
+.cert-actions .c-dl { width: 100%; }
+.c-mail { display: flex; gap: 8px; }
+.c-mail input { flex: 1; }
+.c-status:empty { display: none; }
+@media (max-width: 480px) { .c-mail { flex-direction: column; } }
+
+/* ระยะห่างระหว่างส่วนหัวกับเนื้อหา (class .wrap เดิมทับ padding ของ main) */
+main.wrap { padding-top: 24px; padding-bottom: 32px; }
+
+.zqr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding: 12px; border: 1px dashed var(--border); border-radius: 10px; }
+.zqr[hidden] { display: none; }
+.zqr-act { display: grid; gap: 8px; }
+
+.notice.phase { margin: 0 0 16px; }

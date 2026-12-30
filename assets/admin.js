@@ -53,13 +53,13 @@
   // ---------- overview ----------
   function renderOverview() {
     $('#ovBody').innerHTML = sessions.map(s => {
-      const state = s.open ? '<span class="chip free">เปิดรับอยู่</span>' : (s.past ? '<span class="chip">ผ่านวันจัดแล้ว</span>' : '<span class="chip reserved">ปิด</span>');
+      const state = { open: '<span class="chip free">กำลังเปิดรับ</span>', before: '<span class="chip reserved">เผยแพร่แล้ว · รอเวลา</span>', after: '<span class="chip">หมดเวลาแล้ว</span>', off: '<span class="chip">ยังไม่เผยแพร่</span>' }[s.phase || (s.open ? 'open' : 'off')];
       const toggle = s.past ? '' :
         '<label class="switch"><input type="checkbox" data-open="' + s.session + '"' + (s.flag ? ' checked' : '') + '><span class="slider" aria-hidden="true"></span><span class="sr-only">เปิดลิงก์ลงทะเบียนครั้งที่ ' + s.session + '</span></label>';
       return '<tr><td class="c-no" data-label="ครั้งที่">' + s.session + '</td>' +
         '<td class="c-date" data-label="วันที่จัด">' + esc(shortDate(s.dateText)) + '</td>' +
         '<td data-label="ผู้นำเสนอ / เรื่อง">' + (s.presenterName ? '<span class="who">' + esc(s.presenterName) + '</span><span class="aff">' + esc(s.affiliation) + '</span>' + (s.title ? '<span class="reg">' + esc(s.title) + '</span>' : '') : '<span class="muted">ยังไม่มีผู้ลงทะเบียนนำเสนอ</span>') + '</td>' +
-        '<td class="c-st" data-label="ลิงก์ลงทะเบียน"><div class="st-wrap">' + toggle + state + '</div></td>' +
+        '<td class="c-st" data-label="ลิงก์ลงทะเบียน"><div class="st-wrap">' + toggle + state + '</div>' + (s.windowText ? '<span class="muted small-t">ฟอร์มเปิด ' + esc(s.windowText.replace(/^.*เวลา\s*/, '')) + '</span>' : '') + '</td>' +
         '<td class="c-cnt" data-label="ผู้ลงทะเบียน"><b>' + s.count + '</b> คน<br><span class="muted small-t">ขอรับคะแนน ' + s.cpd + '</span></td>' +
         '<td class="c-act" data-label="จัดการ"><div class="act-wrap">' +
           '<button type="button" class="btn ghost small" data-qr="' + s.session + '">ลิงก์ / QR</button>' +
@@ -80,11 +80,34 @@
     try {
       const res = await admin('setOpen', { session, open });
       if (!res.ok) { cb.checked = !open; msg(res.error); return; }
-      const s = sessions.find(x => x.session === session); s.flag = open; s.open = open && !s.past;
-      renderOverview();
+      await refresh();
       msg((open ? 'เปิด' : 'ปิด') + 'ลิงก์ลงทะเบียนเข้าร่วมครั้งที่ ' + session + ' แล้ว', true);
       if (open) showQr(session);
     } catch (x) { cb.checked = !open; msg('เชื่อมต่อระบบไม่สำเร็จ'); } finally { cb.disabled = false; }
+  }
+
+  function drawQr(box, url, size) {
+    box.innerHTML = '';
+    if (!window.qrcode) { box.textContent = 'โหลดตัวสร้าง QR Code ไม่สำเร็จ'; return null; }
+    const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(), cell = Math.max(2, Math.floor(size / (n + 2))), c = document.createElement('canvas');
+    c.width = c.height = cell * (n + 2);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0F2942';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 1) * cell, (r + 1) * cell, cell, cell);
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR Code ' + url);
+    box.appendChild(c); return c;
+  }
+
+  function saveQrPng(src, line1, line2, file) {
+    const pad = 32, size = 280, c = document.createElement('canvas');
+    c.width = size + pad * 2; c.height = size + pad * 2 + 60;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingEnabled = false; x.drawImage(src, pad, pad, size, size);
+    x.fillStyle = '#0F2942'; x.textAlign = 'center'; x.font = 'bold 18px "Noto Sans Thai", sans-serif';
+    x.fillText(line1, c.width / 2, size + pad + 30);
+    x.font = '15px "Noto Sans Thai", sans-serif'; x.fillText(line2, c.width / 2, size + pad + 54);
+    const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = file; a.click();
   }
 
   // ---------- Zoom ----------
@@ -95,7 +118,14 @@
     $('#zTitle').textContent = 'ครั้งที่ ' + session + ' · ' + shortDate(s.dateText);
     $('#zUrl').value = z.url || ''; $('#zId').value = z.id || ''; $('#zPass').value = z.pass || '';
     $('#z-err').textContent = '';
+    updateZoomQr();
     $('#zoomDialog').showModal(); $('#zUrl').focus();
+  }
+  function updateZoomQr() {
+    const url = $('#zUrl').value.replace(/\s+/g, '');
+    const ok = /^https:\/\/([\w-]+\.)*zoom\.(us|com)\//i.test(url);
+    $('#zQrWrap').hidden = !ok;
+    if (ok) drawQr($('#zQrBox'), url, 200);
   }
   async function saveZoom(e) {
     e.preventDefault();
@@ -122,15 +152,7 @@
     $('#qrUrl').textContent = url;
     $('#qrState').textContent = s.open ? 'ลิงก์เปิดรับลงทะเบียนอยู่' : 'ลิงก์ยังปิดอยู่ ผู้เปิดลิงก์จะเห็นข้อความว่าปิดรับลงทะเบียน';
     const box = $('#qrBox'); box.innerHTML = '';
-    if (window.qrcode) {
-      const q = window.qrcode(0, 'M'); q.addData(url); q.make();
-      const n = q.getModuleCount(), cell = Math.floor(240 / (n + 2)), c = document.createElement('canvas');
-      c.width = c.height = cell * (n + 2);
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0F2942';
-      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 1) * cell, (r + 1) * cell, cell, cell);
-      c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR Code ลิงก์ ' + url);
-      box.appendChild(c);
-    } else box.textContent = 'โหลดตัวสร้าง QR Code ไม่สำเร็จ';
+    drawQr(box, url, 240);
     $('#qrDialog').showModal();
   }
   function qrPng() {
@@ -182,7 +204,14 @@
     const rows = list.map((a, i) => Object.assign({ no: i + 1 }, a)).filter(a => !q || (a.name + a.org + a.nid).toLowerCase().replace(/-/g, '').indexOf(q) > -1);
     $('#dtBody').innerHTML = rows.map(a => '<tr><td class="c-no" data-label="ลำดับ">' + a.no + '</td><td data-label="ชื่อ-นามสกุล">' + esc(a.name) + '</td><td data-label="หน่วยงาน">' + esc(a.org) + '</td>' +
       '<td class="c-nid" data-label="เลขประจำตัวประชาชน"><span class="nid-screen">' + esc(show ? fmtNid(a.nid) : maskNid(a.nid)) + '</span><span class="nid-print">' + esc(fmtNid(a.nid)) + '</span></td>' +
-      '<td class="c-cpd" data-label="หน่วยคะแนน">' + (a.cpd ? 'ขอรับ' : 'ไม่ขอรับ') + '</td><td class="c-time" data-label="ลงทะเบียนเมื่อ">' + esc(a.time) + '</td></tr>').join('');
+      '<td class="c-cpd" data-label="หน่วยคะแนน">' + (a.cpd ? 'ขอรับ' : 'ไม่ขอรับ') + '</td><td class="c-time" data-label="ลงทะเบียนเมื่อ">' + esc(a.time) + '</td>' +
+      '<td class="c-cert no-print" data-label="ใบประกาศนียบัตร"><button type="button" class="btn ghost small" data-cert="' + (a.no - 1) + '" aria-label="บันทึกใบประกาศนียบัตรของ ' + esc(a.name) + '">PDF</button>' + (a.sent ? '<br><span class="muted small-t">ส่งอีเมล ' + a.sent + ' ครั้ง</span>' : '') + '</td></tr>').join('');
+    $$('#dtBody [data-cert]').forEach(b => b.addEventListener('click', async () => {
+      const a = current.attendees[Number(b.dataset.cert)], s = sessions.find(x => x.session === a.session);
+      b.disabled = true;
+      try { await window.Certificate.download({ id: a.id, name: a.name, session: a.session, dateText: s.dateText, title: s.title }); }
+      catch (x) { msg(x.message || 'สร้างไฟล์ไม่สำเร็จ'); } finally { b.disabled = false; }
+    }));
     $('#dtEmpty').hidden = rows.length > 0;
   }
 
@@ -264,6 +293,13 @@
     $('#qrPng').addEventListener('click', qrPng);
     $('#zoomForm').addEventListener('submit', saveZoom);
     $('#zCancel').addEventListener('click', () => $('#zoomDialog').close());
+    $('#zUrl').addEventListener('input', updateZoomQr);
+    $('#zCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#zUrl').value.trim()); $('#zCopy').textContent = 'คัดลอกแล้ว'; setTimeout(() => { $('#zCopy').textContent = 'คัดลอกลิงก์ Zoom'; }, 1500); } catch (x) { /* */ } });
+    $('#zPng').addEventListener('click', () => {
+      const cv = $('#zQrBox canvas'); if (!cv) return;
+      const s = sessions.find(x => x.session === zSession), id = $('#zId').value.trim(), pw = $('#zPass').value.trim();
+      saveQrPng(cv, 'Zoom · Case Study ครั้งที่ ' + zSession + ' · ' + shortDate(s.dateText), (id ? 'Meeting ID ' + id : '') + (pw ? '  Passcode ' + pw : ''), 'QR_Zoom_ครั้งที่_' + String(zSession).padStart(2, '0') + '.png');
+    });
     $('#zClose').addEventListener('click', () => $('#zoomDialog').close());
     try { key = sessionStorage.getItem('cs2570_admin') || ''; } catch (x) { /* */ }
     if (key) login(); else $('#key').focus();

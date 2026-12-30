@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
     <div>
       <p class="eyebrow">คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม · สำนักงานปลัดกระทรวงสาธารณสุข</p>
       <h1>ลงทะเบียนเข้าร่วม การประชุม Case Study ประจำเดือน ปี 2570</h1>
-      <p class="sub" id="subLine">ประชุมออนไลน์ผ่าน Zoom Meeting เวลา 12.00 – 13.00 น.</p>
+      <p class="sub" id="subLine">ลงทะเบียนระหว่างเข้าร่วมกิจกรรม (ก่อนจบกิจกรรม) เพื่อรับใบประกาศนียบัตร</p>
     </div>
   </div>
 </header>
@@ -37,7 +37,10 @@
     </dl>
   </section>
 
+  <div id="phaseBox" class="notice phase" role="status" hidden></div>
+
   <form id="attendForm" class="card" novalidate hidden>
+    <h2 class="h2 form-h">ลงทะเบียนเข้าร่วม <span class="muted" id="closeAt"></span></h2>
     <div id="formErrors" class="notice error" role="alert" tabindex="-1" hidden></div>
     <div class="field">
       <label for="name">ชื่อ-นามสกุล <span class="req" aria-hidden="true">*</span></label>
@@ -60,13 +63,21 @@
       <strong>หมายเหตุ</strong> ผู้ที่จะได้รับหน่วยคะแนนการศึกษาต่อเนื่องจากสภาวิชาชีพสังคมสงเคราะห์ ต้องเข้าใช้งาน <strong>One Platform</strong> และ<strong>เว็บไซต์การศึกษาต่อเนื่อง</strong>เรียบร้อยแล้ว (หากยังไม่เข้าใช้งาน จะไม่พบชื่อของท่านในฐานข้อมูล และไม่สามารถนำเข้าหน่วยคะแนนให้ได้)
     </div>
 
+    <div class="field">
+      <label for="email">อีเมล <span class="opt">(ถ้าต้องการรับใบประกาศนียบัตรทางอีเมล)</span></label>
+      <input id="email" type="email" autocomplete="email" maxlength="150" placeholder="name@example.com" aria-describedby="email-help email-err">
+      <p class="help" id="email-help">เว้นว่างได้ หลังลงทะเบียนสามารถกดบันทึกใบประกาศนียบัตรเป็นไฟล์ PDF ได้ทันที</p>
+      <p class="err" id="email-err"></p>
+    </div>
+
     <fieldset class="pdpa">
       <legend class="pdpa-title">การให้ความยินยอมเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคล (PDPA)</legend>
       <div class="pdpa-text" tabindex="0" aria-label="รายละเอียดการใช้ข้อมูลส่วนบุคคล">
-        <p>คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข จะเก็บรวบรวมข้อมูล ชื่อ-นามสกุล หน่วยงาน และเลขประจำตัวประชาชนของท่าน เพื่อวัตถุประสงค์ดังนี้</p>
+        <p>คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข จะเก็บรวบรวมข้อมูล ชื่อ-นามสกุล หน่วยงาน เลขประจำตัวประชาชน และอีเมล (ถ้ามี) ของท่าน เพื่อวัตถุประสงค์ดังนี้</p>
         <ol>
           <li>บันทึกและสรุปรายชื่อผู้เข้าร่วมกิจกรรม การประชุม Case Study ประจำเดือน</li>
           <li>ส่งหรือนำเข้าข้อมูลไปยังสภาวิชาชีพสังคมสงเคราะห์ เพื่อนำเข้าหน่วยคะแนนการศึกษาต่อเนื่องให้แก่ท่าน (เฉพาะผู้ที่กรอกเลขประจำตัวประชาชน)</li>
+          <li>จัดทำและส่งใบประกาศนียบัตรการเข้าร่วมกิจกรรมให้แก่ท่าน</li>
         </ol>
         <p>ข้อมูลจะเข้าถึงได้เฉพาะผู้ดูแลระบบที่เกี่ยวข้อง จะไม่เปิดเผยต่อบุคคลอื่นนอกเหนือจากวัตถุประสงค์ข้างต้น และจะเก็บรักษาไว้เท่าที่จำเป็นต่อการดำเนินกิจกรรมและการนำเข้าหน่วยคะแนน ท่านมีสิทธิขอเข้าถึง แก้ไข หรือขอให้ลบข้อมูลของท่าน ตลอดจนถอนความยินยอมได้ โดยติดต่อคณะกรรมการฯ ทั้งนี้การถอนความยินยอมอาจทำให้ไม่สามารถนำเข้าหน่วยคะแนนให้ท่านได้</p>
       </div>
@@ -86,22 +97,39 @@
     <p id="successText"></p>
     <p class="help" id="successCpd"></p>
     <div class="ref-box" id="refBox"><span class="muted">เลขที่ลงทะเบียน</span><strong id="refCode"></strong></div>
-    <div id="zoomBox" class="zoom-box" hidden>
-      <h3>เข้าร่วมประชุมผ่าน Zoom Meeting</h3>
-      <a id="zoomJoin" class="btn primary" href="#" target="_blank" rel="noopener">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-        เข้าร่วม Zoom
-      </a>
-      <dl class="zoom-facts">
-        <div><dt>Meeting ID</dt><dd id="zoomId"></dd></div>
-        <div><dt>Passcode</dt><dd id="zoomPass"></dd></div>
-      </dl>
-      <p class="zoom-link"><span class="muted">ลิงก์:</span> <code id="zoomUrl"></code> <button type="button" class="btn ghost small" id="zoomCopy">คัดลอกลิงก์</button></p>
-      <p class="help">แนะนำให้บันทึกหน้าจอนี้ไว้ ลิงก์จะแสดงหลังลงทะเบียนเท่านั้น</p>
-    </div>
-    <p class="help" id="zoomPending" hidden>ผู้จัดจะแจ้งลิงก์ Zoom Meeting ให้ทราบก่อนวันประชุม</p>
+    <div class="cert-panel" id="certPanel"></div>
     <p><button type="button" class="btn ghost" id="again">ลงทะเบียนให้ผู้อื่น</button></p>
   </div>
+
+  <section id="certLookup" class="card" hidden aria-labelledby="clTitle">
+    <h2 class="h2" id="clTitle">ขอรับใบประกาศนียบัตรอีกครั้ง</h2>
+    <p class="help">สำหรับผู้ที่ลงทะเบียนเข้าร่วมครั้งนี้แล้ว กรอกชื่อ-นามสกุล และเลขประจำตัวประชาชน (หรือ -) ให้ตรงกับที่ลงทะเบียน</p>
+    <form id="clForm" novalidate>
+      <div class="grid-2">
+        <div class="field"><label for="clName">ชื่อ-นามสกุล</label><input id="clName" autocomplete="name" required></div>
+        <div class="field"><label for="clNid">เลขประจำตัวประชาชน หรือ -</label><input id="clNid" inputmode="numeric" autocomplete="off" required maxlength="17"></div>
+      </div>
+      <p class="err" id="cl-err" role="alert"></p>
+      <button type="submit" class="btn primary" id="clBtn">ค้นหาใบประกาศนียบัตร</button>
+    </form>
+    <div class="cert-panel" id="clPanel"></div>
+  </section>
+
+  <template id="certTpl">
+    <figure class="cert-preview"><img alt="ตัวอย่างใบประกาศนียบัตร"><figcaption class="muted">ตัวอย่างใบประกาศนียบัตร</figcaption></figure>
+    <div class="cert-actions">
+      <button type="button" class="btn primary c-dl">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        บันทึกใบประกาศนียบัตร (PDF)
+      </button>
+      <div class="c-mail">
+        <label class="sr-only">อีเมลสำหรับรับใบประกาศนียบัตร</label>
+        <input type="email" class="c-email" placeholder="อีเมลสำหรับรับใบประกาศนียบัตร" autocomplete="email">
+        <button type="button" class="btn ghost c-send">ส่งทางอีเมล</button>
+      </div>
+      <p class="c-status help" aria-live="polite"></p>
+    </div>
+  </template>
 </main>
 
 <footer class="wrap footer"><p>คณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม สำนักงานปลัดกระทรวงสาธารณสุข</p></footer>
@@ -109,6 +137,8 @@
 <div id="overlay" class="overlay" hidden role="status" aria-live="assertive"><div class="spinner" aria-hidden="true"></div><p>กำลังบันทึก…</p></div>
 
 <script src="assets/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="assets/cert.js"></script>
 <script src="assets/attend.js"></script>
 </body>
 </html>

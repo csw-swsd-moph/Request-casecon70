@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -43,7 +43,7 @@
     <div class="sched-top">
       <div>
         <h2 class="h2">ลิงก์ลงทะเบียนเข้าร่วมรายครั้ง</h2>
-        <p class="help">เปิดลิงก์เพื่อให้ผู้เข้าร่วมลงทะเบียน · ลิงก์ปิดเองหลังวันจัด 23.59 น.</p>
+        <p class="help">เปิดสวิตช์เพื่อเผยแพร่ลิงก์ลงทะเบียน · ฟอร์มลงทะเบียนเปิดเฉพาะวันจัด ระหว่างเวลากิจกรรม และปิดเมื่อจบกิจกรรม</p>
       </div>
       <div class="sched-actions">
         <button type="button" class="btn ghost small" id="refresh">อัปเดต</button>
@@ -84,7 +84,7 @@
     </div>
     <div class="table-wrap">
       <table class="sched-table">
-        <thead><tr><th class="c-no">ลำดับ</th><th>ชื่อ-นามสกุล</th><th>หน่วยงาน</th><th class="c-nid">เลขประจำตัวประชาชน</th><th class="c-cpd">หน่วยคะแนน</th><th class="c-time">ลงทะเบียนเมื่อ</th></tr></thead>
+        <thead><tr><th class="c-no">ลำดับ</th><th>ชื่อ-นามสกุล</th><th>หน่วยงาน</th><th class="c-nid">เลขประจำตัวประชาชน</th><th class="c-cpd">หน่วยคะแนน</th><th class="c-time">ลงทะเบียนเมื่อ</th><th class="c-cert no-print">ใบประกาศนียบัตร</th></tr></thead>
         <tbody id="dtBody"></tbody>
       </table>
     </div>
@@ -123,7 +123,14 @@
         <div class="field"><label for="zId">Meeting ID</label><input id="zId" autocomplete="off" placeholder="955 449 0026"></div>
         <div class="field"><label for="zPass">Passcode</label><input id="zPass" autocomplete="off"></div>
       </div>
-      <p class="help">ผู้เข้าร่วมจะเห็นข้อมูลนี้หลังลงทะเบียนสำเร็จเท่านั้น (ไม่แสดงในหน้ากำหนดการสาธารณะ)</p>
+      <p class="help">ข้อมูลนี้ใช้ภายในผู้ดูแล (ไม่แสดงในหน้าลงทะเบียนและหน้ากำหนดการ) · สร้าง QR Code เข้าห้อง Zoom ได้ด้านล่าง</p>
+      <div class="zqr" id="zQrWrap" hidden>
+        <div id="zQrBox" class="qr-box" aria-label="QR Code ลิงก์ Zoom"></div>
+        <div class="zqr-act">
+          <button type="button" class="btn ghost small" id="zCopy">คัดลอกลิงก์ Zoom</button>
+          <button type="button" class="btn primary small" id="zPng">บันทึก QR Zoom (PNG)</button>
+        </div>
+      </div>
       <p class="err" id="z-err" role="alert"></p>
     </div>
     <div class="dlg-foot"><button type="button" class="btn ghost" id="zCancel">ยกเลิก</button><button type="submit" class="btn primary" id="zSave">บันทึกข้อมูล Zoom</button></div>
@@ -135,6 +142,8 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="assets/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="assets/cert.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>
