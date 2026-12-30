@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ผู้ดูแลระบบ · ลงทะเบียนเข้าร่วม Case Study 2570</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">ข้ามไปยังเนื้อหา</a>
+<header class="site-header">
+  <div class="wrap wide header-inner">
+    <img src="assets/logo.png" alt="ตราคณะกรรมการพัฒนาระบบบริการสังคมสงเคราะห์และสวัสดิการสังคม" width="72" height="72">
+    <div>
+      <p class="eyebrow">สำหรับผู้ดูแลระบบ</p>
+      <h1>ลิงก์ลงทะเบียนเข้าร่วม และสรุปรายชื่อผู้เข้าร่วม</h1>
+      <p class="sub">การประชุม Case Study ประจำเดือน ปี 2570</p>
+    </div>
+    <button type="button" class="btn header-btn" id="logout" hidden>ออกจากระบบ</button>
+  </div>
+</header>
+
+<main id="main" class="wrap wide">
+  <div id="demoBanner" class="notice warn" hidden>โหมดตัวอย่าง: ยังไม่ได้ตั้งค่า <code>API_URL</code> ข้อมูลเป็นข้อมูลจำลอง</div>
+
+  <form id="loginForm" class="card narrow-card" novalidate>
+    <h2 class="h2">เข้าสู่ระบบผู้ดูแล</h2>
+    <div class="field">
+      <label for="key">รหัสผู้ดูแลระบบ</label>
+      <input id="key" type="password" autocomplete="current-password" required>
+      <p class="help">ตั้งรหัสได้ที่ Google Sheets แท็บ "ตั้งค่า" แถว "รหัสผู้ดูแลระบบ"</p>
+    </div>
+    <p class="err" id="login-err" role="alert"></p>
+    <button type="submit" class="btn primary" id="loginBtn">เข้าสู่ระบบ</button>
+  </form>
+
+  <section id="overview" class="card" hidden>
+    <div class="sched-top">
+      <div>
+        <h2 class="h2">ลิงก์ลงทะเบียนเข้าร่วมรายครั้ง</h2>
+        <p class="help">เปิดลิงก์เพื่อให้ผู้เข้าร่วมลงทะเบียน · ลิงก์ปิดเองหลังวันจัด 23.59 น.</p>
+      </div>
+      <div class="sched-actions">
+        <button type="button" class="btn ghost small" id="refresh">อัปเดต</button>
+        <button type="button" class="btn primary small" id="dlAll">ดาวน์โหลดรวมทุกครั้ง (Excel)</button>
+      </div>
+    </div>
+    <div id="ovMsg" class="notice" role="status" hidden></div>
+    <div class="table-wrap">
+      <table class="sched-table admin-table">
+        <caption class="sr-only">สถานะลิงก์ลงทะเบียนเข้าร่วม 12 ครั้ง</caption>
+        <thead><tr><th scope="col" class="c-no">ครั้งที่</th><th scope="col" class="c-date">วันที่จัด</th><th scope="col">ผู้นำเสนอ / เรื่อง</th><th scope="col" class="c-st">ลิงก์ลงทะเบียน</th><th scope="col" class="c-cnt">ผู้ลงทะเบียน</th><th scope="col" class="c-act">จัดการ</th></tr></thead>
+        <tbody id="ovBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="detail" class="card print-area" hidden aria-labelledby="dtTitle">
+    <div class="print-head">
+      <h2>สรุปรายชื่อผู้เข้าร่วม การประชุม Case Study ประจำเดือน ปี 2570</h2>
+      <p id="dtPrintSub"></p>
+    </div>
+    <div class="sched-top no-print">
+      <div>
+        <h2 class="h2" id="dtTitle"></h2>
+        <p class="help" id="dtSub"></p>
+      </div>
+      <div class="sched-actions">
+        <button type="button" class="btn ghost small" id="dtBack">กลับ</button>
+        <button type="button" class="btn ghost small" id="dtPrint">สั่งพิมพ์</button>
+        <button type="button" class="btn primary small" id="dtExcel">ดาวน์โหลด Excel</button>
+      </div>
+    </div>
+    <div class="stats" id="dtStats"></div>
+    <div class="dt-tools no-print">
+      <label class="sr-only" for="dtSearch">ค้นหา</label>
+      <input id="dtSearch" type="search" placeholder="ค้นหาชื่อ หน่วยงาน หรือเลขประจำตัวประชาชน">
+      <label class="check small"><input type="checkbox" id="dtShowNid"><span>แสดงเลขประจำตัวประชาชนเต็ม</span></label>
+    </div>
+    <div class="table-wrap">
+      <table class="sched-table">
+        <thead><tr><th class="c-no">ลำดับ</th><th>ชื่อ-นามสกุล</th><th>หน่วยงาน</th><th class="c-nid">เลขประจำตัวประชาชน</th><th class="c-cpd">หน่วยคะแนน</th><th class="c-time">ลงทะเบียนเมื่อ</th></tr></thead>
+        <tbody id="dtBody"></tbody>
+      </table>
+    </div>
+    <p class="help" id="dtEmpty" hidden>ยังไม่มีผู้ลงทะเบียน</p>
+  </section>
+</main>
+
+<dialog id="qrDialog" class="info-dialog qr-dialog" aria-labelledby="qrTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-head">
+      <div><p class="eyebrow-dark">ลิงก์ลงทะเบียนเข้าร่วม</p><h2 id="qrTitle"></h2></div>
+      <button type="submit" class="icon-btn close" aria-label="ปิด"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="dlg-body qr-body">
+      <div id="qrBox" class="qr-box" aria-label="QR Code ลิงก์ลงทะเบียน"></div>
+      <p class="qr-url"><code id="qrUrl"></code></p>
+      <p class="help" id="qrState"></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" id="qrCopy">คัดลอกลิงก์</button>
+      <button type="button" class="btn ghost" id="qrOpen">เปิดลิงก์</button>
+      <button type="button" class="btn primary" id="qrPng">บันทึก QR Code (PNG)</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="zoomDialog" class="info-dialog qr-dialog" aria-labelledby="zTitle">
+  <form method="dialog" class="dlg" id="zoomForm" novalidate>
+    <div class="dlg-head">
+      <div><p class="eyebrow-dark">ข้อมูล Zoom Meeting</p><h2 id="zTitle"></h2></div>
+      <button type="button" class="icon-btn close" id="zClose" aria-label="ปิด"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <div class="field"><label for="zUrl">ลิงก์ Zoom</label><input id="zUrl" type="url" placeholder="https://zoom.us/j/..." autocomplete="off"></div>
+      <div class="grid-2">
+        <div class="field"><label for="zId">Meeting ID</label><input id="zId" autocomplete="off" placeholder="955 449 0026"></div>
+        <div class="field"><label for="zPass">Passcode</label><input id="zPass" autocomplete="off"></div>
+      </div>
+      <p class="help">ผู้เข้าร่วมจะเห็นข้อมูลนี้หลังลงทะเบียนสำเร็จเท่านั้น (ไม่แสดงในหน้ากำหนดการสาธารณะ)</p>
+      <p class="err" id="z-err" role="alert"></p>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn ghost" id="zCancel">ยกเลิก</button><button type="submit" class="btn primary" id="zSave">บันทึกข้อมูล Zoom</button></div>
+  </form>
+</dialog>
+
+<div id="overlay" class="overlay" hidden role="status" aria-live="assertive"><div class="spinner" aria-hidden="true"></div><p id="overlayText">กำลังโหลด…</p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>

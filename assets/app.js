@@ -122,7 +122,7 @@
         who = '<span class="who">' + esc(s.presenterName || '') + '</span>' +
           (s.affiliation ? '<span class="aff">' + esc(s.affiliation) + '</span>' : '') +
           '<span class="reg">เขตสุขภาพที่ ' + s.region + '</span>';
-        title = esc(s.title);
+        title = esc(s.title) + (s.attendOpen ? '<div class="attend-link no-print"><a class="btn primary small" href="attend.html?s=' + s.session + '">ลงทะเบียนเข้าร่วม</a></div>' : '');
       } else if (s.reservedFor) {
         who = '<span class="chip reserved">สงวนให้เขตสุขภาพที่ ' + s.reservedFor + '</span>';
       } else {
@@ -675,7 +675,7 @@
         session: i + 1, month: i + 1, iso: '', dateText: 'วันพฤหัสบดีที่ ' + d + ' ' + THAI_MONTHS[i] + ' 2570', time: '12.00 – 13.00 น.',
         reservedFor: i === 0 ? 4 : null,
         orgDeadline: 'x', orgEditable: i !== 0, orgDeadlineText: i === 0 ? 'วันอาทิตย์ที่ 29 พฤศจิกายน 2569' : 'ตัวอย่าง 60 วันก่อนจัด',
-        status: i === 2 ? 'จองแล้ว' : 'ว่าง', region: i === 2 ? 6 : null,
+        status: i === 2 ? 'จองแล้ว' : 'ว่าง', attendOpen: i === 2, region: i === 2 ? 6 : null,
         presenterName: i === 2 ? 'นางสาวตัวอย่าง ทดสอบ' : '', affiliation: i === 2 ? 'โรงพยาบาลตัวอย่าง (ข้อมูลจำลอง)' : '', title: i === 2 ? 'ตัวอย่างชื่อเรื่อง' : '',
       })),
     };
