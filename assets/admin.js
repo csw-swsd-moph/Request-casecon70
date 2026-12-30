@@ -69,6 +69,7 @@
         '<td class="c-act" data-label="จัดการ"><div class="act-wrap">' +
           '<button type="button" class="btn ghost small" data-qr="' + s.session + '">ลิงก์ / QR</button>' +
           '<button type="button" class="btn ghost small' + (s.zoom && (s.zoom.url || s.zoom.id) ? ' has-zoom' : '') + '" data-zoom="' + s.session + '">Zoom' + (s.zoom && (s.zoom.url || s.zoom.id) ? ' ✓' : '') + '</button>' +
+          '<button type="button" class="btn ghost small" data-org="' + s.session + '"' + (s.presenterName ? '' : ' disabled title="ยังไม่มีผู้ลงทะเบียนนำเสนอ"') + '>รายชื่อผู้จัด (Word)</button>' +
           '<button type="button" class="btn ghost small" data-view="' + s.session + '"' + (s.count ? '' : ' disabled') + '>สรุปรายชื่อ</button>' +
           '<button type="button" class="btn primary small" data-xls="' + s.session + '"' + (s.count ? '' : ' disabled') + '>Excel</button>' +
         '</div></td></tr>';
@@ -76,6 +77,7 @@
     $$('[data-open]').forEach(cb => cb.addEventListener('change', () => setOpen(Number(cb.dataset.open), cb.checked, cb)));
     $$('[data-zoom]').forEach(b => b.addEventListener('click', () => openZoom(Number(b.dataset.zoom))));
     $$('[data-qr]').forEach(b => b.addEventListener('click', () => showQr(Number(b.dataset.qr))));
+    $$('[data-org]').forEach(b => b.addEventListener('click', () => downloadOrganizers(Number(b.dataset.org), b)));
     $$('[data-view]').forEach(b => b.addEventListener('click', () => openDetail(Number(b.dataset.view))));
     $$('[data-xls]').forEach(b => b.addEventListener('click', () => downloadSession(Number(b.dataset.xls))));
   }
@@ -220,6 +222,23 @@
     $('#dtEmpty').hidden = rows.length > 0;
   }
 
+  // ---------- รายชื่อผู้จัด (Word) ----------
+  async function downloadOrganizers(session, btn) {
+    btn.disabled = true;
+    busy(true, 'กำลังสร้างไฟล์รายชื่อผู้จัด ครั้งที่ ' + session + '…');
+    try {
+      const res = await admin('organizerFile', { session });
+      if (!res.ok) { msg(res.error); return; }
+      const bin = atob(res.data.data), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: res.data.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      const a = document.createElement('a'); a.href = url; a.download = res.data.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      msg('บันทึกไฟล์ ' + res.data.name + ' แล้ว (เปิดใน Word เพื่อสั่งพิมพ์)', true);
+    } catch (x) { msg('สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง'); }
+    finally { busy(false); btn.disabled = false; }
+  }
+
   // ---------- Excel ----------
   function buildWorkbook(list, title) {
     const XLSX = window.XLSX;
@@ -275,6 +294,7 @@
         { session: 2, name: 'นายใจเย็น เป็นสุข', org: 'สำนักงานสาธารณสุขจังหวัดตัวอย่าง', nid: '-', cpd: false, time: '21/02/2570 09:02', id: 'AT02-A2' },
         { session: 2, name: 'นางมีสุข ยิ้มแย้ม', org: 'โรงพยาบาลตัวอย่าง', nid: '3100600123450', cpd: true, time: '22/02/2570 14:40', id: 'AT02-A3' }];
       if (op === 'overview') ok({ ok: true, data: { sessions: window.__s } });
+      else if (op === 'organizerFile') ok({ ok: false, error: 'โหมดตัวอย่าง: สร้างไฟล์ได้เมื่อเชื่อมต่อระบบจริง' });
       else if (op === 'setZoom') ok({ ok: true, data: { session: d.session, zoom: d.zoom } });
       else if (op === 'setOpen') ok({ ok: true, data: { session: d.session, flag: d.open } });
       else if (op === 'attendees') ok({ ok: true, data: { attendees: d.session === 'all' || d.session === 2 ? att : [] } });

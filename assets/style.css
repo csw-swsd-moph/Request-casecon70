@@ -433,3 +433,5 @@ main.wrap { padding-top: 24px; padding-bottom: 32px; }
 
 /* ข้อความแจ้งผลเหนือตาราง ไม่ให้ชิดหัวตาราง */
 #ovMsg, #schedMsg { margin: 0 0 14px; }
+
+.admin-table .c-act { width: 380px; }
